@@ -1,7 +1,7 @@
 Package: gmsvar
 Type: Package
 Title: Graphical Identification of Structural Vector Autoregressions
-Version: 0.4.2
+Version: 0.5.0
 Authors@R: c(person("Marco", "Reale", role = c("aut", "cre"), email = "marco.reale@canterbury.ac.nz"),
              person("Anna", "Lin", role = "aut"),
              person("Granville", "Tunnicliffe Wilson", role = "aut"),
@@ -12,7 +12,7 @@ Description: Starting from the data, selects the lag order of a vector autoregre
     orderings for small systems, local search for larger ones; parent sets by backward elimination), identifies the arrows common to the Markov equivalence class under the time
     ordering, and estimates the structural VAR. An optional first stage restricts the search to a sparse conditional
     independence graph of the window of current and lagged variables (partial-correlation tests or penalised screens),
-    estimated or supplied by the user, to impose prior knowledge or save computation. Includes impulse responses, a bootstrap of edge stability, and tools for simulating sparse
+    estimated or supplied by the user, to impose prior knowledge or save computation. Includes impulse responses, a moving-block bootstrap of edge stability, and tools for simulating sparse
     structural VARs and scoring estimated graphs.
 URL: https://github.com/MarcoNZreal/gmsvar
 BugReports: https://github.com/MarcoNZreal/gmsvar/issues

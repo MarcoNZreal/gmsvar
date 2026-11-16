@@ -1,3 +1,12 @@
+# gmsvar 0.5.0
+
+* `gmsvar_boot()` gains `resample`. The default, `"windows"`, resamples blocks of rows of the window matrix, so every resampled row is an observed window; `"series"` is the behaviour of earlier versions, in which blocks of the raw series are concatenated before the windows are formed and about p / block of the windows contain a join between unrelated blocks. Bootstrap frequencies therefore differ from those of 0.4.2 unless `resample = "series"` is given, which reproduces them exactly.
+* `gmsvar_boot()` returns an object of class `gmsvar_boot` with a print method and a new element `edges` (the contemporaneous links of the fit with the frequency of the adjacency, of the fitted arrow and of the reversed arrow). The documentation and the printed output state that the frequencies measure stability and understate the reliability of an orientation: on series simulated from a fitted model the fit oriented each arrow correctly in about nine cases in ten, while the bootstrap kept it in 57 to 83 per cent of the resamples.
+* `svar_edges()` gains the column `identified_by`: an arrow is compelled either by the contemporaneous graph alone or only through lag exclusions, that is, because some lagged links are absent from the estimate. `summary()` reports the two counts, and `gmsvar()` returns `compelled_contemporaneous`. Arrows identified through lag exclusions are only as reliable as those exclusions: with dense lag matrices the search drops weak lagged links and reports arrows that the data do not identify.
+* `search = "full"` replaces `search = "exact"` in `gmsvar()`, and `dag_full()` is the new name of `dag_exact()`; the search runs over all orderings but is not an exact minimiser of the score. `"exact"` and `dag_exact()` are still accepted. Fitted objects now carry `search = "full"`.
+* Documentation: `restarts = 0` is not recommended in large systems.
+* The search and the estimates are unchanged: `gmsvar()` returns the graphs, scores and coefficients of 0.4.2. Note on earlier versions: the full search over orderings has returned the same graphs since 0.2.0, but the local search with random restarts (more than ten variables) can return a different graph from 0.2.0 in a small share of fits.
+
 # gmsvar 0.4.2
 
 * `gmsvar()` with a k by k `cig` and no `p` now chooses the lag order by `ic`; previously it fitted a model without lags.

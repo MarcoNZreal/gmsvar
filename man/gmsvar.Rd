@@ -35,16 +35,19 @@ A window CIG fixes the lag order (p = dimension / k - 1) when \code{p} is not gi
 
 \item{alpha}{level for the test-based screens.}
 
-\item{search}{\code{"auto"} (\code{dag_exact()}, the full search over orderings, if k <= 10, else heuristic; the full search takes about 1 s at k = 10 with two lags and 8 s with six), \code{"exact"} or \code{"heuristic"}.}
+\item{search}{\code{"auto"} (\code{dag_full()}, the full search over orderings, if k <= 10, else heuristic; the full search takes about 1 s at k = 10 with two lags and 8 s with six), \code{"full"} or \code{"heuristic"}.
+\code{"exact"}, the name used up to version 0.4.2, is accepted as a synonym of \code{"full"}; the search is not an exact minimiser of the score.}
 
-\item{restarts}{number of further starts of the heuristic search (0 = greedy start and local search only).}
+\item{restarts}{number of further starts of the heuristic search (0 = greedy start and local search only; not recommended in large systems, see \code{dag_heuristic}).}
 
 \item{ebic_gamma}{extended-BIC parameter: the penalty per parent is \code{log(N) + 2 * ebic_gamma * log(m - 1)}, with m the window dimension; 0 gives the BIC. The default 0.5 was about as accurate as the BIC for k <= 7 and much more accurate for k >= 20 in the accompanying simulations.}
 }
 \value{
 an object of class \code{gmsvar}: \code{p}, \code{order} (lag-order criteria, if used), \code{cig} (the initial graph used, or \code{NULL}),
   \code{parents}, \code{score}, \code{svar} (estimated SVAR, see \code{svar_estimate}), \code{compelled} (k by k logical: contemporaneous
-  arrows common to every DAG in the equivalence class), \code{names}.
+  arrows common to every DAG in the equivalence class under the time ordering, given the estimated lagged links),
+  \code{compelled_contemporaneous} (the arrows that are already compelled by the contemporaneous graph alone, without using any lag exclusion;
+  see \code{svar_edges}), \code{names}.
 }
 \description{
 Starting from the data alone, chooses the lag order (unless \code{p} is given), searches for the contemporaneous DAG over orderings

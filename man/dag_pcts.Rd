@@ -16,7 +16,7 @@ dag_pcts(X, lags, alpha = 0.01, maxl = 3, maxc = 6)
 \item{maxl, maxc}{maximum conditioning-set size and number of candidate conditioning variables.}
 }
 \value{
-list with \code{parents} (as for \code{dag_exact}) and the adjacency matrix \code{adj}.
+list with \code{parents} (as for \code{dag_full}) and the adjacency matrix \code{adj}.
 }
 \description{
 Constraint-based comparator to the BIC search: Gaussian partial-correlation (Fisher z) tests on the window, lag-lag pairs always

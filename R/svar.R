@@ -6,7 +6,7 @@
 #' regressors of equation i are its parents in the window (contemporaneous parents form an acyclic \eqn{B_0}).
 #' @param X n by k matrix; the columns of the window are centred internally, as in the search.
 #' @param p lag order.
-#' @param parents list of parent sets in window indices (as returned by \code{dag_exact}).
+#' @param parents list of parent sets in window indices (as returned by \code{dag_full}).
 #' @param names optional series names.
 #' @return a list with \code{B0} (k by k; entry [i, j] is the coefficient of \eqn{X_j(t)} in equation i), \code{A} (list of p k by k matrices),
 #'   standard errors \code{B0_se} and \code{A_se}, innovation variances \code{sig2} (maximum likelihood), \code{A0} = I - B0 (so that
@@ -31,19 +31,27 @@ svar_estimate <- function(X, p, parents, names = NULL) {
 
 #' Edge table of an estimated structural VAR
 #' @param fit a \code{gmsvar} object.
-#' @return data frame with columns \code{from}, \code{to}, \code{lag}, \code{coef}, \code{se}, \code{t} and \code{status}
+#' @return data frame with columns \code{from}, \code{to}, \code{lag}, \code{coef}, \code{se}, \code{t}, \code{status}
 #'   (\code{"compelled"} or \code{"reversible"} for contemporaneous edges, i.e. whether the orientation is common to the whole
-#'   Markov equivalence class given the time ordering; \code{"lagged"} for lagged links, whose direction is known).
+#'   Markov equivalence class given the time ordering; \code{"lagged"} for lagged links, whose direction is known) and
+#'   \code{identified_by}, which says what the orientation rests on: \code{"contemporaneous graph"} if the arrow is already compelled by the
+#'   contemporaneous graph alone, \code{"lag exclusions"} if it is compelled only because some lagged links are absent from the estimate,
+#'   \code{"none"} for reversible edges and \code{"time order"} for lagged links.
+#' @details An arrow identified through lag exclusions is only as reliable as those exclusions. In simulations with dense lag matrices the
+#'   search dropped weak lagged links, and the resulting arrows were reported as compelled although the data did not identify them;
+#'   a spurious lagged link has the same effect. Arrows identified by the contemporaneous graph do not depend on the lagged links.
 #' @export
 svar_edges <- function(fit) {
   k <- fit$k; nm <- fit$names; s <- fit$svar; rows <- list()
+  ccomp <- cpdag_cc(lapply(fit$parents, function(P) P[P <= k]), k, k)   # arrows compelled by the contemporaneous graph alone
   for (i in seq_len(k)) for (j in sort(fit$parents[[i]])) {
     lg <- (j - 1) %/% k; col <- (j - 1) %% k + 1
     cf <- if (lg == 0) s$B0[i, col] else s$A[[lg]][i, col]; se <- if (lg == 0) s$B0_se[i, col] else s$A_se[[lg]][i, col]
     st <- if (lg > 0) "lagged" else if (fit$compelled[col, i]) "compelled" else "reversible"
-    rows[[length(rows) + 1]] <- data.frame(from = nm[col], to = nm[i], lag = lg, coef = cf, se = se, t = cf / se, status = st)
+    by <- if (lg > 0) "time order" else if (!fit$compelled[col, i]) "none" else if (ccomp[col, i]) "contemporaneous graph" else "lag exclusions"
+    rows[[length(rows) + 1]] <- data.frame(from = nm[col], to = nm[i], lag = lg, coef = cf, se = se, t = cf / se, status = st, identified_by = by)
   }
-  if (!length(rows)) return(data.frame(from = character(), to = character(), lag = integer(), coef = numeric(), se = numeric(), t = numeric(), status = character()))
+  if (!length(rows)) return(data.frame(from = character(), to = character(), lag = integer(), coef = numeric(), se = numeric(), t = numeric(), status = character(), identified_by = character()))
   do.call(rbind, rows)
 }
 
@@ -52,7 +60,7 @@ coef.gmsvar <- function(object, ...) object$svar[c("B0", "A", "sig2")]
 
 #' @export
 print.gmsvar <- function(x, ...) {
-  cat(sprintf("gmsvar: k = %d series, lag order p = %d, initial CIG = %s, search = %s\n", x$k, x$p, x$screen, x$search))
+  cat(sprintf("gmsvar: k = %d series, lag order p = %d, initial CIG = %s, search = %s\n", x$k, x$p, x$screen, if (identical(x$search, "exact")) "full" else x$search))
   for (i in seq_len(x$k)) cat(sprintf("  %s(t) <- %s\n", x$names[i], if (length(x$parents[[i]])) paste(vapply(x$parents[[i]], .wname, "", k = x$k, nm = x$names), collapse = ", ") else "(none)"))
   invisible(x)
 }
@@ -60,19 +68,23 @@ print.gmsvar <- function(x, ...) {
 #' @export
 summary.gmsvar <- function(object, ...) {
   e <- svar_edges(object); cc <- e[e$lag == 0, ]
-  structure(list(fit = object, edges = e, n_contemporaneous = nrow(cc), n_compelled = sum(cc$status == "compelled"), n_lagged = sum(e$lag > 0)), class = "summary.gmsvar")
+  structure(list(fit = object, edges = e, n_contemporaneous = nrow(cc), n_compelled = sum(cc$status == "compelled"),
+                 n_compelled_contemporaneous = sum(cc$identified_by == "contemporaneous graph"), n_compelled_lags = sum(cc$identified_by == "lag exclusions"),
+                 n_lagged = sum(e$lag > 0)), class = "summary.gmsvar")
 }
 
 #' @export
 print.summary.gmsvar <- function(x, digits = 3, ...) {
   f <- x$fit
   crit <- if (is.null(f$ebic_gamma) || f$ebic_gamma == 0) "a BIC" else sprintf("an extended-BIC (gamma = %g)", f$ebic_gamma)
-  cat(sprintf("Structural VAR(%d) identified by %s search over contemporaneous orderings (%s)\n", f$p, crit, f$search))
+  cat(sprintf("Structural VAR(%d) identified by %s search over contemporaneous orderings (%s)\n", f$p, crit, if (identical(f$search, "exact")) "full" else f$search))
   cat(sprintf("n = %d, k = %d; initial CIG: %s; score %.2f\n", f$svar$n, f$k, if (is.null(f$cig)) "none (all pairs allowed)" else f$screen, f$score))
-  cat(sprintf("%d contemporaneous edges (%d with orientation common to the equivalence class), %d lagged links\n\n", x$n_contemporaneous, x$n_compelled, x$n_lagged))
+  cat(sprintf("%d contemporaneous edges (%d with orientation common to the equivalence class: %d from the contemporaneous graph alone, %d only through lag exclusions), %d lagged links\n\n",
+              x$n_contemporaneous, x$n_compelled, x$n_compelled_contemporaneous, x$n_compelled_lags, x$n_lagged))
   e <- x$edges; e$coef <- round(e$coef, digits); e$se <- round(e$se, digits); e$t <- round(e$t, 2); print(e, row.names = FALSE)
   cat("\nInnovation standard deviations:\n"); print(round(setNames(sqrt(f$svar$sig2), f$names), digits))
-  cat("\nNote: orientations marked 'reversible' are not identified by the data; the reported DAG is one member of the class.\n")
+  if (any(e$status == "reversible")) cat("\nNote: orientations marked 'reversible' are not identified by the data; the reported DAG is one member of the class.\n")
+  if (x$n_compelled_lags > 0) cat("\nNote: orientations identified by 'lag exclusions' hold only if the lagged links absent from the estimate are truly absent.\n")
   invisible(x)
 }
 
@@ -136,29 +148,66 @@ svar_dot <- function(fit, lagged = FALSE) {
 
 #' Moving-block bootstrap stability of the identified graph
 #'
-#' Re-runs \code{gmsvar} on moving-block bootstrap resamples (lag order fixed at that of \code{fit}; a supplied \code{cig} is held fixed, a screen is recomputed)
+#' Refits the graph on moving-block bootstrap resamples (lag order fixed at that of \code{fit}; a supplied \code{cig} is held fixed, a screen is recomputed)
 #' and records how often each contemporaneous adjacency, each orientation and each lagged link appears.
+#'
+#' With \code{resample = "windows"} (the default) blocks of consecutive rows of the window matrix \eqn{(X_t, X_{t-1}, \dots, X_{t-p})} are resampled,
+#' so every resampled row is a window that was actually observed. With \code{resample = "series"}, the behaviour up to version 0.4.2, blocks of
+#' the raw series are concatenated and the windows are formed afterwards, so that about p / block of the windows contain a join between unrelated blocks.
+#'
+#' The frequencies measure stability, not the probability that a link or an arrow is correct. In simulations from a fitted model the fit
+#' oriented each arrow correctly in about nine series in ten, while the bootstrap of those same series kept the arrow in only 57 to 83 per cent
+#' of the resamples: bootstrap frequencies understate the reliability of an orientation, and a frequency well below one is not by itself evidence against it.
 #' @param fit a \code{gmsvar} object.
 #' @param X the data used for \code{fit}.
 #' @param B number of resamples.
 #' @param block block length.
 #' @param seed seed (the caller's random stream is preserved).
-#' @return list with \code{adjacency} (k by k frequencies of a contemporaneous adjacency), \code{direction} (entry [a, b] = frequency with which a -> b is a \emph{compelled} arrow, i.e. identified by the data; the rest of the adjacency frequency is reversible),
-#'   \code{lagged} (list over lags of k by k frequencies, entry [i, j] for X_j(t-l) -> X_i(t)).
+#' @param resample \code{"windows"} (default) or \code{"series"}; see Details.
+#' @return an object of class \code{gmsvar_boot}, a list with \code{adjacency} (k by k frequencies of a contemporaneous adjacency), \code{direction} (entry [a, b] = frequency with which a -> b is a \emph{compelled} arrow, i.e. identified by the data; the rest of the adjacency frequency is reversible),
+#'   \code{lagged} (list over lags of k by k frequencies, entry [i, j] for X_j(t-l) -> X_i(t)), \code{edges} (the contemporaneous links of \code{fit} with the frequency of the adjacency,
+#'   of the fitted arrow and of the reversed arrow), \code{B}, \code{block} and \code{resample}.
 #' @export
-gmsvar_boot <- function(fit, X, B = 200, block = 8, seed = 1) {
-  X <- as.matrix(X); n <- nrow(X); k <- fit$k; p <- fit$p
-  if (block < 1 || block > n) stop(sprintf("block must be between 1 and the number of observations (%d)", n))
+gmsvar_boot <- function(fit, X, B = 200, block = 8, seed = 1, resample = c("windows", "series")) {
+  resample <- match.arg(resample)
+  X <- as.matrix(X); n <- nrow(X); k <- fit$k; p <- fit$p; m <- k * (p + 1)
+  G0 <- if (resample == "windows") window_mat(scale(X, scale = FALSE), p) else NULL
+  len <- if (resample == "windows") nrow(G0) else n
+  if (block < 1 || block > len) stop(sprintf("block must be between 1 and the number of %s (%d)", if (resample == "windows") "window observations" else "observations", len))
+  search <- if (identical(fit$search, "exact")) "full" else fit$search                     # "exact": name used up to 0.4.2
+  gam <- if (is.null(fit$ebic_gamma)) 0 else fit$ebic_gamma; rst <- if (is.null(fit$restarts)) 3 else fit$restarts
   old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = globalenv()) else if (exists(".Random.seed", envir = globalenv())) rm(".Random.seed", envir = globalenv()))
   set.seed(seed); dirm <- matrix(0, k, k); adjm <- matrix(0, k, k); adjsum <- matrix(0, k, k); lagm <- replicate(p, matrix(0, k, k), simplify = FALSE)
   for (b in seq_len(B)) {
-    st <- sample.int(n - block + 1, ceiling(n / block), replace = TRUE); Xb <- X[unlist(lapply(st, function(s) s:(s + block - 1)))[seq_len(n)], , drop = FALSE]
-    fb <- gmsvar(Xb, p = p, cig = if (fit$cig_user) fit$cig else NULL, screen = if (fit$cig_user) "none" else fit$screen, alpha = fit$alpha, search = fit$search, ebic_gamma = if (is.null(fit$ebic_gamma)) 0 else fit$ebic_gamma, restarts = if (is.null(fit$restarts)) 3 else fit$restarts)
-    for (i in seq_len(k)) for (j in fb$parents[[i]]) { lg <- (j - 1) %/% k; col <- (j - 1) %% k + 1
+    st <- sample.int(len - block + 1, ceiling(len / block), replace = TRUE); idx <- unlist(lapply(st, function(s) s:(s + block - 1)))[seq_len(len)]
+    if (resample == "series") {
+      fb <- gmsvar(X[idx, , drop = FALSE], p = p, cig = if (fit$cig_user) fit$cig else NULL, screen = if (fit$cig_user) "none" else fit$screen, alpha = fit$alpha, search = search, ebic_gamma = gam, restarts = rst)
+      par <- fb$parents; comp <- fb$compelled
+    } else {
+      Gb <- G0[idx, , drop = FALSE]
+      E <- if (fit$cig_user) fit$cig else if (fit$screen %in% c("AGL", "ANW", "NW")) screen_graph(NULL, p, k, fit$screen, G = Gb)
+           else if (fit$screen != "none") { S <- select_edges(cigts_stats(NULL, p, G = Gb), k, p, fit$screen, fit$alpha); S | t(S) } else NULL
+      fb <- if (search == "full") learn_dag(NULL, p, k, E, ebic_gamma = gam, G = Gb) else learn_dag_heur(NULL, p, k, E, rst, ebic_gamma = gam, G = Gb)
+      par <- fb$parents; comp <- cpdag_cc(par, k, m)
+    }
+    for (i in seq_len(k)) for (j in par[[i]]) { lg <- (j - 1) %/% k; col <- (j - 1) %% k + 1
       if (lg == 0) adjm[col, i] <- adjm[i, col] <- 1 else lagm[[lg]][i, col] <- lagm[[lg]][i, col] + 1 }
-    adjsum <- adjsum + adjm; adjm[] <- 0; dirm <- dirm + fb$compelled
+    adjsum <- adjsum + adjm; adjm[] <- 0; dirm <- dirm + comp
   }
   dimnames(dirm) <- list(fit$names, fit$names); dimnames(adjsum) <- list(fit$names, fit$names)
-  list(adjacency = adjsum / B, direction = dirm / B, lagged = lapply(lagm, function(a) { dimnames(a) <- list(fit$names, fit$names); a / B }), B = B, block = block)
+  adj <- adjsum / B; dir <- dirm / B; e <- svar_edges(fit); e <- e[e$lag == 0, , drop = FALSE]
+  ia <- match(e$from, fit$names); ib <- match(e$to, fit$names)
+  edges <- data.frame(from = e$from, to = e$to, status = e$status, identified_by = e$identified_by, adjacency = adj[cbind(ia, ib)], arrow = dir[cbind(ia, ib)], reversed = dir[cbind(ib, ia)], row.names = NULL)
+  structure(list(adjacency = adj, direction = dir, lagged = lapply(lagm, function(a) { dimnames(a) <- list(fit$names, fit$names); a / B }), edges = edges, B = B, block = block, resample = resample),
+            class = "gmsvar_boot")
+}
+
+#' @export
+print.gmsvar_boot <- function(x, digits = 2, ...) {
+  cat(sprintf("Moving-block bootstrap of the graph: %d resamples of %s, blocks of %d\n", x$B, if (identical(x$resample, "series")) "the series" else "window rows", x$block))
+  if (nrow(x$edges)) { cat("\nContemporaneous links of the fit (frequency of the adjacency, of the fitted arrow as a compelled arrow, and of the reversed arrow):\n")
+    e <- x$edges; for (v in c("adjacency", "arrow", "reversed")) e[[v]] <- round(e[[v]], digits); print(e, row.names = FALSE) } else cat("\nThe fit has no contemporaneous links.\n")
+  cat("\nFrequencies measure stability, not the probability that a link is correct; they understate the reliability of an orientation (see ?gmsvar_boot).\n")
+  invisible(x)
 }

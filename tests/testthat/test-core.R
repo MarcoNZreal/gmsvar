@@ -94,7 +94,7 @@ test_that("input checks", {
 
 test_that("search = 'auto' is exact up to k = 10 and heuristic above", {
   d8 <- random_svar(k = 8, p = 1, seed = 8001); set.seed(1); X8 <- simulate_svar(d8, 300)
-  expect_equal(gmsvar(X8, p = 1)$search, "exact")
+  expect_equal(gmsvar(X8, p = 1)$search, "full")
   d11 <- random_svar(k = 11, p = 1, seed = 11001); set.seed(1); X11 <- simulate_svar(d11, 300)
   expect_equal(gmsvar(X11, p = 1)$search, "heuristic")
 })
@@ -141,4 +141,42 @@ test_that("p is validated and the random stream is left untouched", {
   invisible(gmsvar_boot(fit, X, B = 3)); expect_false(exists(".Random.seed", envir = globalenv()))
   expect_error(gmsvar_boot(fit, X, B = 3, block = 1000), "block")
   pc <- lapply(fit$parents, function(P) P[P <= 3]); expect_silent(dag_compare(pc, pc, 3, 0)[1])
+})
+
+test_that("search = 'exact' and dag_exact() remain synonyms of the full search", {
+  set.seed(2); X <- simulate_svar(svar_example(), 300)
+  a <- gmsvar(X, p = 2, search = "exact"); b <- gmsvar(X, p = 2, search = "full"); expect_equal(a$search, "full"); expect_equal(a$parents, b$parents)
+  expect_equal(dag_exact(X, 2, ebic_gamma = 0.5), dag_full(X, 2, ebic_gamma = 0.5)); expect_output(print(a), "search = full")
+})
+
+test_that("svar_edges says what identifies each arrow, consistently with the two equivalence classes", {
+  d <- random_svar(k = 6, p = 2, seed = 601); set.seed(3); X <- simulate_svar(d, 1500); f <- gmsvar(X, p = 2); e <- svar_edges(f)
+  expect_true(all(e$identified_by %in% c("contemporaneous graph", "lag exclusions", "none", "time order")))
+  expect_true(all(e$identified_by[e$lag > 0] == "time order")); expect_true(all((e$status == "reversible") == (e$identified_by == "none")))
+  expect_true(all(f$compelled[f$compelled_contemporaneous]))            # an arrow compelled without the lags stays compelled with them
+  s <- summary(f); expect_equal(s$n_compelled, s$n_compelled_contemporaneous + s$n_compelled_lags); expect_output(print(s), "lag exclusions")
+  cc <- lapply(f$parents, function(P) P[P <= 6]); expect_equal(sum(f$compelled_contemporaneous), sum(gmsvar:::cpdag_cc(cc, 6, 6)))
+})
+
+test_that("window and series bootstraps run with and without screens and keep the RNG stream", {
+  set.seed(14); X <- simulate_svar(svar_example(), 400)
+  for (sc in c("none", "BIC", "ANW")) { fit <- gmsvar(X, p = 2, screen = sc)
+    for (rs in c("windows", "series")) { set.seed(9); r1 <- runif(1); set.seed(9); b <- gmsvar_boot(fit, X, B = 6, block = 5, resample = rs); r2 <- runif(1)
+      expect_equal(r1, r2); expect_s3_class(b, "gmsvar_boot"); expect_equal(b$resample, rs); expect_true(all(b$adjacency >= 0 & b$adjacency <= 1))
+      expect_true(all(b$direction + t(b$direction) <= b$adjacency + 1e-12)); expect_equal(nrow(b$edges), sum(svar_edges(fit)$lag == 0)) } }
+  fit <- gmsvar(X, p = 2); expect_equal(gmsvar_boot(fit, X, B = 4)$resample, "windows"); expect_output(print(gmsvar_boot(fit, X, B = 4)), "stability")
+  expect_error(gmsvar_boot(fit, X, B = 3, block = 399), "window observations"); expect_silent(gmsvar_boot(fit, X, B = 2, block = 398))
+  E <- matrix(TRUE, 3, 3); fu <- gmsvar(X, p = 2, cig = E); expect_equal(dim(gmsvar_boot(fu, X, B = 3)$adjacency), c(3, 3))
+})
+
+test_that("the window bootstrap fits observed windows: one block covering the sample reproduces the fit", {
+  set.seed(8); X <- simulate_svar(svar_example(), 500); fit <- gmsvar(X, p = 2); N <- nrow(X) - 2
+  b <- gmsvar_boot(fit, X, B = 2, block = N)          # a single block of length N is the window matrix itself
+  A <- matrix(0, 3, 3); for (i in 1:3) for (j in fit$parents[[i]]) if (j <= 3) A[i, j] <- A[j, i] <- 1
+  expect_equal(unname(b$adjacency), A); expect_equal(unname(b$direction), unname(fit$compelled * 1))
+})
+
+test_that("the heuristic search with the window bootstrap works above ten variables", {
+  d <- random_svar(k = 11, p = 1, seed = 11001); set.seed(1); X <- simulate_svar(d, 300); f <- gmsvar(X, p = 1, restarts = 1)
+  b <- gmsvar_boot(f, X, B = 2); expect_equal(dim(b$direction), c(11, 11)); expect_length(b$lagged, 1)
 })

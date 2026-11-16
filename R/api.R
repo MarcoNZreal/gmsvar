@@ -92,15 +92,22 @@ cig_screen <- function(X, lags, method = c("ANW", "AGL", "NW")) screen_graph(as.
 #' @param E optional symmetric candidate graph (CIG) restricting the parents.
 #' @param ebic_gamma extended-BIC parameter; penalty per parent \code{log(N) + 2 * ebic_gamma * log(m - 1)}. The default 0 gives the BIC here, whereas \code{gmsvar()} uses 0.5.
 #' @return list with \code{parents} (parents of each current variable, window indices) and \code{score}.
+#' @details \code{dag_exact()} is the earlier name of \code{dag_full()} and is kept for existing code; the search is over all orderings but is not an
+#'   exact minimiser of the score.
 #' @export
-dag_exact <- function(X, lags, E = NULL, ebic_gamma = 0) learn_dag(as.matrix(X), lags, ncol(X), E, ebic_gamma = ebic_gamma)
+dag_full <- function(X, lags, E = NULL, ebic_gamma = 0) learn_dag(as.matrix(X), lags, ncol(X), E, ebic_gamma = ebic_gamma)
+
+#' @rdname dag_full
+#' @export
+dag_exact <- dag_full
 
 #' Heuristic BIC search over orderings (larger k)
 #'
 #' Local search over orderings from a greedy start and several further starts (random orders, or, with \code{restart = "perturb"}, perturbations of the incumbent). Node problems are memoised on the sorted predecessor set. It is a heuristic: it returns a local
 #' optimum of the score and the consistency result for the penalised-likelihood minimiser does not apply to it.
-#' @inheritParams dag_exact
-#' @param restarts number of further starts.
+#' @inheritParams dag_full
+#' @param restarts number of further starts. Do not set it to 0 in large systems: with fifty variables the local search without restarts stopped well short of the best
+#'   graph on some series in the accompanying simulations, and three restarts lowered the mean number of errors from 13.2 to 11.7.
 #' @param restart \code{"random"} (default) or \code{"perturb"} (iterated local search from the incumbent).
 #' @param seed seed (the caller's random stream is preserved).
 #' @export
@@ -166,12 +173,15 @@ cig_estimate <- function(X, p, method = "GMTS-ua", alpha = 0.05) {
 #' @param screen stage 1 of the two-stage method, a shortcut for \code{cig_estimate}: \code{"none"} (default), \code{"auto"} (the rule of version 0.3.0: none if k <= 20, otherwise \code{"ANW"}), a rule of \code{cig_select} (e.g. \code{"BIC"}, \code{"GMTS-ua"}, \code{"SIN"}) or a penalised screen
 #'   (\code{"AGL"}, \code{"ANW"}, \code{"NW"}). Liberal screens are recommended; conservative ones can cost accuracy. Ignored if \code{cig} is given.
 #' @param alpha level for the test-based screens.
-#' @param search \code{"auto"} (\code{dag_exact()}, the full search over orderings, if k <= 10, else heuristic; the full search takes about 1 s at k = 10 with two lags and 8 s with six), \code{"exact"} or \code{"heuristic"}.
-#' @param restarts number of further starts of the heuristic search (0 = greedy start and local search only).
+#' @param search \code{"auto"} (\code{dag_full()}, the full search over orderings, if k <= 10, else heuristic; the full search takes about 1 s at k = 10 with two lags and 8 s with six), \code{"full"} or \code{"heuristic"}.
+#'   \code{"exact"}, the name used up to version 0.4.2, is accepted as a synonym of \code{"full"}; the search is not an exact minimiser of the score.
+#' @param restarts number of further starts of the heuristic search (0 = greedy start and local search only; not recommended in large systems, see \code{dag_heuristic}).
 #' @param ebic_gamma extended-BIC parameter: the penalty per parent is \code{log(N) + 2 * ebic_gamma * log(m - 1)}, with m the window dimension; 0 gives the BIC. The default 0.5 was about as accurate as the BIC for k <= 7 and much more accurate for k >= 20 in the accompanying simulations.
 #' @return an object of class \code{gmsvar}: \code{p}, \code{order} (lag-order criteria, if used), \code{cig} (the initial graph used, or \code{NULL}),
 #'   \code{parents}, \code{score}, \code{svar} (estimated SVAR, see \code{svar_estimate}), \code{compelled} (k by k logical: contemporaneous
-#'   arrows common to every DAG in the equivalence class), \code{names}.
+#'   arrows common to every DAG in the equivalence class under the time ordering, given the estimated lagged links),
+#'   \code{compelled_contemporaneous} (the arrows that are already compelled by the contemporaneous graph alone, without using any lag exclusion;
+#'   see \code{svar_edges}), \code{names}.
 #' @examples
 #' set.seed(1); X <- simulate_svar(svar_example(), 600)
 #' fit <- gmsvar(X, pmax = 4)
@@ -179,7 +189,7 @@ cig_estimate <- function(X, p, method = "GMTS-ua", alpha = 0.05) {
 #' summary(fit)
 #' @export
 gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none", alpha = 0.05, search = "auto", restarts = 3, ebic_gamma = 0.5) {
-  ic <- match.arg(ic, c("AIC", "BIC", "HQ")); search <- match.arg(search, c("auto", "exact", "heuristic"))
+  ic <- match.arg(ic, c("AIC", "BIC", "HQ")); search <- match.arg(search, c("auto", "full", "exact", "heuristic")); if (search == "exact") search <- "full"   # "exact": name used up to 0.4.2
   nm <- if (!is.null(colnames(X))) colnames(X) else paste0("X", seq_len(ncol(X)))
   X <- as.matrix(X)
   if (!is.numeric(X)) stop("X must be numeric")
@@ -211,11 +221,12 @@ gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none
     E <- E | t(E)
   } else if (screen %in% c("AGL", "ANW", "NW")) E <- cig_screen(X, p, screen)
   else if (screen != "none") E <- cig_select(cig_stats(X, p), k, p, screen, alpha)
-  if (search == "auto") search <- if (k <= 10) "exact" else "heuristic"
-  fit <- if (search == "exact") dag_exact(X, p, E, ebic_gamma = ebic_gamma) else dag_heuristic(X, p, E, restarts = restarts, ebic_gamma = ebic_gamma)
+  if (search == "auto") search <- if (k <= 10) "full" else "heuristic"
+  fit <- if (search == "full") dag_full(X, p, E, ebic_gamma = ebic_gamma) else dag_heuristic(X, p, E, restarts = restarts, ebic_gamma = ebic_gamma)
   out <- list(p = p, order = ord, cig = E, parents = fit$parents, score = fit$score, k = k, names = nm,
               screen = if (is.null(cig)) screen else "user cig", search = search, cig_user = !is.null(cig), alpha = alpha, ebic_gamma = ebic_gamma, restarts = restarts)
   out$svar <- svar_estimate(X, p, fit$parents, nm)
   out$compelled <- cpdag_cc(fit$parents, k, k * (p + 1))
+  out$compelled_contemporaneous <- cpdag_cc(lapply(fit$parents, function(P) P[P <= k]), k, k)   # without the lagged parents
   structure(out, class = "gmsvar")
 }

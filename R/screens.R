@@ -25,13 +25,15 @@ screen_path_nodewise <- function(S, N, k, cs = 10^seq(0, -3, length.out = 30), a
 }
 
 # symmetric OR-rule edge set per scale and BIC-selected edge set
-screen_nodewise <- function(X, lags, k, adaptive = FALSE) {
-  G <- window_mat(X, lags); S <- cor(G); N <- nrow(G)
+screen_nodewise <- function(X, lags, k, adaptive = FALSE, G = NULL) {
+  if (is.null(G)) G <- window_mat(X, lags)
+  S <- cor(G); N <- nrow(G)
   screen_path_nodewise(S, N, k, adaptive = adaptive)
 }
 
-screen_agl <- function(X, lags, k, ngrid = 30, gamma_idx = 2) {
-  G <- window_mat(X, lags); S <- cor(G); N <- nrow(G); m <- ncol(G)
+screen_agl <- function(X, lags, k, ngrid = 30, gamma_idx = 2, G = NULL) {
+  if (is.null(G)) G <- window_mat(X, lags)
+  S <- cor(G); N <- nrow(G); m <- ncol(G)
   W <- -cov2cor(solve(S)); diag(W) <- 1; Wt <- 1 / pmax(abs(W), 1e-6)       # penalty weights 1/|partial correlation|
   Wt <- Wt / mean(Wt[row(Wt) != col(Wt)])
   lam0 <- max(abs(S[row(S) != col(S)]) / Wt[row(Wt) != col(Wt)])
@@ -42,10 +44,10 @@ screen_agl <- function(X, lags, k, ngrid = 30, gamma_idx = 2) {
 }
 
 # Dispatcher used by the simulations: returns a symmetric m x m logical candidate graph
-screen_graph <- function(X, lags, k, method) {
+screen_graph <- function(X, lags, k, method, G = NULL) {
   switch(method,
-    "AGL" = screen_agl(X, lags, k)$sel,
-    "NW"  = screen_nodewise(X, lags, k, FALSE)$sel,
-    "ANW" = screen_nodewise(X, lags, k, TRUE)$sel,
+    "AGL" = screen_agl(X, lags, k, G = G)$sel,
+    "NW"  = screen_nodewise(X, lags, k, FALSE, G = G)$sel,
+    "ANW" = screen_nodewise(X, lags, k, TRUE, G = G)$sel,
     stop("unknown screen ", method))
 }

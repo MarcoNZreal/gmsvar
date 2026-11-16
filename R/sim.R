@@ -65,8 +65,8 @@ window_mat <- function(X, lags) {
 }
 
 # cigts.m: V = corrcoef(G); W = inv(V); R = -W / (s s');  df = nv - (m-1)
-cigts_stats <- function(X, lags) {
-  G <- window_mat(X, lags)
+cigts_stats <- function(X, lags, G = NULL) {
+  if (is.null(G)) G <- window_mat(X, lags)   # G: a window matrix supplied directly (window bootstrap)
   nv <- nrow(G); m <- ncol(G)
   W <- solve(cor(G))
   s <- sqrt(diag(W))

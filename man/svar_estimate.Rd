@@ -11,7 +11,7 @@ svar_estimate(X, p, parents, names = NULL)
 
 \item{p}{lag order.}
 
-\item{parents}{list of parent sets in window indices (as returned by \code{dag_exact}).}
+\item{parents}{list of parent sets in window indices (as returned by \code{dag_full}).}
 
 \item{names}{optional series names.}
 }

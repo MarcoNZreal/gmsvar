@@ -130,10 +130,10 @@ pc_ts_impl <- function(X, lags, k, alpha = 0.01, alpha_pc = 1.01, maxl = 3, maxc
 #' adjacent, lag-to-current links oriented by the arrow of time, v-structures from separating sets, Meek rules and a Dor-Tarsi
 #' extension to a DAG. The PC1 pruning stage is switched off by default. This is not the \pkg{tigramite} implementation
 #' (there is no MCI stage), and in the accompanying simulations it was never more accurate than the BIC search.
-#' @inheritParams dag_exact
+#' @inheritParams dag_full
 #' @param alpha significance level of the tests.
 #' @param maxl,maxc maximum conditioning-set size and number of candidate conditioning variables.
-#' @return list with \code{parents} (as for \code{dag_exact}) and the adjacency matrix \code{adj}.
+#' @return list with \code{parents} (as for \code{dag_full}) and the adjacency matrix \code{adj}.
 #' @export
 dag_pcts <- function(X, lags, alpha = 0.01, maxl = 3, maxc = 6) {
   X <- as.matrix(X); pc_ts_impl(X, lags, ncol(X), alpha = alpha, maxl = maxl, maxc = maxc)

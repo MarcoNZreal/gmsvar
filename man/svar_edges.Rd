@@ -10,10 +10,18 @@ svar_edges(fit)
 \item{fit}{a \code{gmsvar} object.}
 }
 \value{
-data frame with columns \code{from}, \code{to}, \code{lag}, \code{coef}, \code{se}, \code{t} and \code{status}
+data frame with columns \code{from}, \code{to}, \code{lag}, \code{coef}, \code{se}, \code{t}, \code{status}
   (\code{"compelled"} or \code{"reversible"} for contemporaneous edges, i.e. whether the orientation is common to the whole
-  Markov equivalence class given the time ordering; \code{"lagged"} for lagged links, whose direction is known).
+  Markov equivalence class given the time ordering; \code{"lagged"} for lagged links, whose direction is known) and
+  \code{identified_by}, which says what the orientation rests on: \code{"contemporaneous graph"} if the arrow is already compelled by the
+  contemporaneous graph alone, \code{"lag exclusions"} if it is compelled only because some lagged links are absent from the estimate,
+  \code{"none"} for reversible edges and \code{"time order"} for lagged links.
 }
 \description{
 Edge table of an estimated structural VAR
+}
+\details{
+An arrow identified through lag exclusions is only as reliable as those exclusions. In simulations with dense lag matrices the
+  search dropped weak lagged links, and the resulting arrows were reported as compelled although the data did not identify them;
+  a spurious lagged link has the same effect. Arrows identified by the contemporaneous graph do not depend on the lagged links.
 }

@@ -35,8 +35,9 @@ best_parents <- function(Sg, i, cand, nv, pen = log(nv)) {   # pen: penalty per 
 
 # E: m x m logical candidate adjacency (CIG); E = NULL means no restriction.
 # Returns list(parents = list over current nodes 1..k, score).
-learn_dag <- function(X, lags, k, E = NULL, ebic_gamma = 0) {
-  G <- window_mat(X, lags); nv <- nrow(G); m <- ncol(G)
+learn_dag <- function(X, lags, k, E = NULL, ebic_gamma = 0, G = NULL) {
+  if (is.null(G)) G <- window_mat(X, lags)   # G: a window matrix supplied directly (window bootstrap)
+  nv <- nrow(G); m <- ncol(G)
   pen <- log(nv) + 2 * ebic_gamma * log(max(m - 1, 1))   # BIC if ebic_gamma = 0, otherwise extended BIC with per-parent penalty
   Sg <- cov(G) * (nv - 1) / nv                    # ML covariance (ddof = 0)
   if (is.null(E)) E <- matrix(TRUE, m, m)

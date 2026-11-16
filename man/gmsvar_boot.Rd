@@ -4,7 +4,14 @@
 \alias{gmsvar_boot}
 \title{Moving-block bootstrap stability of the identified graph}
 \usage{
-gmsvar_boot(fit, X, B = 200, block = 8, seed = 1)
+gmsvar_boot(
+  fit,
+  X,
+  B = 200,
+  block = 8,
+  seed = 1,
+  resample = c("windows", "series")
+)
 }
 \arguments{
 \item{fit}{a \code{gmsvar} object.}
@@ -16,12 +23,24 @@ gmsvar_boot(fit, X, B = 200, block = 8, seed = 1)
 \item{block}{block length.}
 
 \item{seed}{seed (the caller's random stream is preserved).}
+
+\item{resample}{\code{"windows"} (default) or \code{"series"}; see Details.}
 }
 \value{
-list with \code{adjacency} (k by k frequencies of a contemporaneous adjacency), \code{direction} (entry [a, b] = frequency with which a -> b is a \emph{compelled} arrow, i.e. identified by the data; the rest of the adjacency frequency is reversible),
-  \code{lagged} (list over lags of k by k frequencies, entry [i, j] for X_j(t-l) -> X_i(t)).
+an object of class \code{gmsvar_boot}, a list with \code{adjacency} (k by k frequencies of a contemporaneous adjacency), \code{direction} (entry [a, b] = frequency with which a -> b is a \emph{compelled} arrow, i.e. identified by the data; the rest of the adjacency frequency is reversible),
+  \code{lagged} (list over lags of k by k frequencies, entry [i, j] for X_j(t-l) -> X_i(t)), \code{edges} (the contemporaneous links of \code{fit} with the frequency of the adjacency,
+  of the fitted arrow and of the reversed arrow), \code{B}, \code{block} and \code{resample}.
 }
 \description{
-Re-runs \code{gmsvar} on moving-block bootstrap resamples (lag order fixed at that of \code{fit}; a supplied \code{cig} is held fixed, a screen is recomputed)
+Refits the graph on moving-block bootstrap resamples (lag order fixed at that of \code{fit}; a supplied \code{cig} is held fixed, a screen is recomputed)
 and records how often each contemporaneous adjacency, each orientation and each lagged link appears.
+}
+\details{
+With \code{resample = "windows"} (the default) blocks of consecutive rows of the window matrix \eqn{(X_t, X_{t-1}, \dots, X_{t-p})} are resampled,
+so every resampled row is a window that was actually observed. With \code{resample = "series"}, the behaviour up to version 0.4.2, blocks of
+the raw series are concatenated and the windows are formed afterwards, so that about p / block of the windows contain a join between unrelated blocks.
+
+The frequencies measure stability, not the probability that a link or an arrow is correct. In simulations from a fitted model the fit
+oriented each arrow correctly in about nine series in ten, while the bootstrap of those same series kept the arrow in only 57 to 83 per cent
+of the resamples: bootstrap frequencies understate the reliability of an orientation, and a frequency well below one is not by itself evidence against it.
 }

@@ -26,9 +26,10 @@ fast_best_parents <- function(Sg, i, cand, nv, pen = log(nv)) {
   list(par = sort(P), score = cur)
 }
 
-learn_dag_heur <- function(X, lags, k, E = NULL, restarts = 3, seed = 1, maxpass = 50, restart = c("random", "perturb"), strength = max(3L, round(k / 6)), ebic_gamma = 0) {
+learn_dag_heur <- function(X, lags, k, E = NULL, restarts = 3, seed = 1, maxpass = 50, restart = c("random", "perturb"), strength = max(3L, round(k / 6)), ebic_gamma = 0, G = NULL) {
   restart <- match.arg(restart)
-  G <- window_mat(X, lags); nv <- nrow(G); m <- ncol(G)
+  if (is.null(G)) G <- window_mat(X, lags)   # G: a window matrix supplied directly (window bootstrap)
+  nv <- nrow(G); m <- ncol(G)
   pen <- log(nv) + 2 * ebic_gamma * log(max(m - 1, 1))   # extended BIC (Chen and Chen 2008) with the binomial term approximated per parent, so the penalty does not depend on the ordering
   Sg <- cov(G) * (nv - 1) / nv
   if (is.null(E)) E <- matrix(TRUE, m, m)
