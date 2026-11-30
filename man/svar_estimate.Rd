@@ -24,3 +24,9 @@ a list with \code{B0} (k by k; entry [i, j] is the coefficient of \eqn{X_j(t)} i
 Least-squares estimate of \eqn{X_t = B_0 X_t + A_1 X_{t-1} + \dots + A_p X_{t-p} + \epsilon_t}, equation by equation, where the
 regressors of equation i are its parents in the window (contemporaneous parents form an acyclic \eqn{B_0}).
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+s <- svar_estimate(X, 2, true_parent_sets(svar_example()))
+round(s$B0, 2)
+}

@@ -1,3 +1,9 @@
+# gmsvar 0.5.1
+
+* Documentation only, prepared for CRAN: every exported function has a runnable example, `dag_heuristic()` and
+  `plot.gmsvar()` document their return values, and the package description is rewritten. Results are those
+  of 0.5.0.
+
 # gmsvar 0.5.0
 
 * `gmsvar_boot()` gains `resample`. The default, `"windows"`, resamples blocks of rows of the window matrix, so every resampled row is an observed window; `"series"` is the behaviour of earlier versions, in which blocks of the raw series are concatenated before the windows are formed and about p / block of the windows contain a join between unrelated blocks. Bootstrap frequencies therefore differ from those of 0.4.2 unless `resample = "series"` is given, which reproduces them exactly.

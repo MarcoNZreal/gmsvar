@@ -11,6 +11,11 @@
 #' @return a list with \code{B0} (k by k; entry [i, j] is the coefficient of \eqn{X_j(t)} in equation i), \code{A} (list of p k by k matrices),
 #'   standard errors \code{B0_se} and \code{A_se}, innovation variances \code{sig2} (maximum likelihood), \code{A0} = I - B0 (so that
 #'   \eqn{A_0 X_t = \sum A_l X_{t-l} + \epsilon_t}), \code{n}, \code{names}.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' s <- svar_estimate(X, 2, true_parent_sets(svar_example()))
+#' round(s$B0, 2)
 #' @export
 svar_estimate <- function(X, p, parents, names = NULL) {
   X <- as.matrix(X); k <- ncol(X); G <- scale(window_mat(X, p), scale = FALSE); n <- nrow(G)   # window columns centred, as in the search covariance
@@ -40,6 +45,11 @@ svar_estimate <- function(X, p, parents, names = NULL) {
 #' @details An arrow identified through lag exclusions is only as reliable as those exclusions. In simulations with dense lag matrices the
 #'   search dropped weak lagged links, and the resulting arrows were reported as compelled although the data did not identify them;
 #'   a spurious lagged link has the same effect. Arrows identified by the contemporaneous graph do not depend on the lagged links.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' svar_edges(fit)
 #' @export
 svar_edges <- function(fit) {
   k <- fit$k; nm <- fit$names; s <- fit$svar; rows <- list()
@@ -95,6 +105,11 @@ print.summary.gmsvar <- function(x, digits = 3, ...) {
 #' @param fit a \code{gmsvar} object.
 #' @param h largest horizon.
 #' @return array [response, shock, horizon 0..h].
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' round(svar_irf(fit, 4)[, , 1], 3)
 #' @export
 svar_irf <- function(fit, h = 12) {
   s <- fit$svar; k <- fit$k; p <- s$p; P0 <- solve(s$A0); Phi <- lapply(s$A, function(a) P0 %*% a)
@@ -112,6 +127,12 @@ svar_irf <- function(fit, h = 12) {
 #' @param x a \code{gmsvar} object.
 #' @param labels logical; print coefficients on the edges.
 #' @param ... passed to \code{plot}.
+#' @return the \code{gmsvar} object, invisibly; called for its side effect, the plot.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' plot(fit)
 #' @export
 plot.gmsvar <- function(x, labels = TRUE, ...) {
   k <- x$k; ang <- 2 * pi * (seq_len(k) - 1) / k + pi / 2; xy <- cbind(cos(ang), sin(ang))
@@ -134,6 +155,11 @@ plot.gmsvar <- function(x, labels = TRUE, ...) {
 #' @param fit a \code{gmsvar} object.
 #' @param lagged include lagged links.
 #' @return a character string.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' cat(svar_dot(fit))
 #' @export
 svar_dot <- function(fit, lagged = FALSE) {
   e <- svar_edges(fit); L <- c("digraph SVAR {", "  rankdir=LR;")
@@ -167,6 +193,11 @@ svar_dot <- function(fit, lagged = FALSE) {
 #' @return an object of class \code{gmsvar_boot}, a list with \code{adjacency} (k by k frequencies of a contemporaneous adjacency), \code{direction} (entry [a, b] = frequency with which a -> b is a \emph{compelled} arrow, i.e. identified by the data; the rest of the adjacency frequency is reversible),
 #'   \code{lagged} (list over lags of k by k frequencies, entry [i, j] for X_j(t-l) -> X_i(t)), \code{edges} (the contemporaneous links of \code{fit} with the frequency of the adjacency,
 #'   of the fitted arrow and of the reversed arrow), \code{B}, \code{block} and \code{resample}.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' gmsvar_boot(fit, X, B = 20)
 #' @export
 gmsvar_boot <- function(fit, X, B = 200, block = 8, seed = 1, resample = c("windows", "series")) {
   resample <- match.arg(resample)

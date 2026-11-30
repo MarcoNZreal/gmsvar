@@ -19,3 +19,9 @@ named vector with skeleton counts (contemporaneous and lagged) and indicators of
 \description{
 Compare an estimated DAG with the truth
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+dag_compare(fit$parents, true_parent_sets(svar_example()), k = 3, p = 2)
+}

@@ -12,3 +12,8 @@ a list with \code{A0}, \code{A} (list of lag matrices) and \code{sig2}.
 \description{
 Example SVAR(2) in three variables
 }
+\examples{
+m <- svar_example()
+m$A0
+m$sig2
+}

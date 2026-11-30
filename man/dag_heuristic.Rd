@@ -30,7 +30,18 @@ graph on some series in the accompanying simulations, and three restarts lowered
 
 \item{ebic_gamma}{extended-BIC parameter; penalty per parent \code{log(N) + 2 * ebic_gamma * log(m - 1)}. The default 0 gives the BIC here, whereas \code{gmsvar()} uses 0.5.}
 }
+\value{
+list with \code{parents} (parents of each current variable, window indices), \code{score}, \code{order} (the
+  ordering of the current variables found) and the numbers of node problems solved (\code{evals}) and reused (\code{hits}).
+}
 \description{
 Local search over orderings from a greedy start and several further starts (random orders, or, with \code{restart = "perturb"}, perturbations of the incumbent). Node problems are memoised on the sorted predecessor set. It is a heuristic: it returns a local
 optimum of the score and the consistency result for the penalised-likelihood minimiser does not apply to it.
+}
+\examples{
+m <- random_svar(k = 8, p = 1, seed = 8)
+set.seed(1)
+X <- simulate_svar(m, 500)
+d <- dag_heuristic(X, 1, ebic_gamma = 0.5)
+dag_compare(d$parents, true_parent_sets(m), k = 8, p = 1)
 }

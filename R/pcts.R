@@ -134,6 +134,11 @@ pc_ts_impl <- function(X, lags, k, alpha = 0.01, alpha_pc = 1.01, maxl = 3, maxc
 #' @param alpha significance level of the tests.
 #' @param maxl,maxc maximum conditioning-set size and number of candidate conditioning variables.
 #' @return list with \code{parents} (as for \code{dag_full}) and the adjacency matrix \code{adj}.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' d <- dag_pcts(X, 2)
+#' d$parents
 #' @export
 dag_pcts <- function(X, lags, alpha = 0.01, maxl = 3, maxc = 6) {
   X <- as.matrix(X); pc_ts_impl(X, lags, ncol(X), alpha = alpha, maxl = maxl, maxc = maxc)

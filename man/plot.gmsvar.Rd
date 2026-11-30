@@ -13,7 +13,16 @@
 
 \item{...}{passed to \code{plot}.}
 }
+\value{
+the \code{gmsvar} object, invisibly; called for its side effect, the plot.
+}
 \description{
 Circular layout; arrows show orientations common to the whole equivalence class, plain lines show reversible edges.
 Edge labels give the estimated coefficients.
+}
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+plot(fit)
 }

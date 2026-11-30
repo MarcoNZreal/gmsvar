@@ -19,3 +19,9 @@ symmetric logical m by m matrix.
 \description{
 Penalised screens for the CIG
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+E <- cig_screen(X, 2, method = "ANW")
+sum(E[upper.tri(E)])
+}

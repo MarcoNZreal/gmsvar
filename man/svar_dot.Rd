@@ -17,3 +17,9 @@ a character string.
 \description{
 Graphviz (DOT) description of the estimated structural VAR
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+cat(svar_dot(fit))
+}

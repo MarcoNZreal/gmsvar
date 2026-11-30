@@ -1,19 +1,23 @@
 Package: gmsvar
 Type: Package
 Title: Graphical Identification of Structural Vector Autoregressions
-Version: 0.5.0
+Version: 0.5.1
 Authors@R: c(person("Marco", "Reale", role = c("aut", "cre"), email = "marco.reale@canterbury.ac.nz"),
              person("Anna", "Lin", role = "aut"),
              person("Granville", "Tunnicliffe Wilson", role = "aut"),
              person("Chris", "Price", role = "aut"),
              person("Blair", "Robertson", role = "aut"))
-Description: Starting from the data, selects the lag order of a vector autoregression by information criteria,
-    recovers a directed acyclic graph for the contemporaneous structure by an extended-BIC search over orderings (over all
-    orderings for small systems, local search for larger ones; parent sets by backward elimination), identifies the arrows common to the Markov equivalence class under the time
-    ordering, and estimates the structural VAR. An optional first stage restricts the search to a sparse conditional
-    independence graph of the window of current and lagged variables (partial-correlation tests or penalised screens),
-    estimated or supplied by the user, to impose prior knowledge or save computation. Includes impulse responses, a moving-block bootstrap of edge stability, and tools for simulating sparse
-    structural VARs and scoring estimated graphs.
+Description: Identifies a structural vector autoregression (VAR) from the data by learning a directed
+    acyclic graph of its contemporaneous effects. The lag order is selected by information criteria; the graph is
+    found by minimising an extended Bayesian information criterion (BIC) over orderings of the current variables,
+    with all lagged variables as eligible parents (over all orderings for up to ten variables, by local search for
+    larger systems; parent sets by backward elimination). The package returns the Markov equivalence class under
+    the time ordering, reports for each arrow whether it is identified by the contemporaneous graph alone or only
+    through the exclusion of lagged links, and estimates the identified structural VAR. An optional first stage
+    restricts the search to a conditional independence graph of the window of current and lagged variables,
+    estimated by partial-correlation tests or penalised screens or supplied by the user. Also included are impulse
+    responses, a moving-block bootstrap of the stability of the graph, and tools for simulating sparse structural
+    VARs and scoring estimated graphs.
 URL: https://github.com/MarcoNZreal/gmsvar
 BugReports: https://github.com/MarcoNZreal/gmsvar/issues
 License: GPL (>= 2)

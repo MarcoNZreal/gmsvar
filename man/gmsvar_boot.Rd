@@ -44,3 +44,9 @@ The frequencies measure stability, not the probability that a link or an arrow i
 oriented each arrow correctly in about nine series in ten, while the bootstrap of those same series kept the arrow in only 57 to 83 per cent
 of the resamples: bootstrap frequencies understate the reliability of an orientation, and a frequency well below one is not by itself evidence against it.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+gmsvar_boot(fit, X, B = 20)
+}

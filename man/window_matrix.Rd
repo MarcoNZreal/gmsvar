@@ -17,3 +17,8 @@ matrix with columns X_t, X_{t-1}, ..., X_{t-lags} (current variables first).
 \description{
 Window matrix
 }
+\examples{
+X <- simulate_svar(svar_example(), 50)
+W <- window_matrix(X, 2)
+dim(W)
+}

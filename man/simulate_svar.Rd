@@ -23,3 +23,7 @@ an n by k matrix.
 \description{
 Simulate a Gaussian (or Student t) SVAR
 }
+\examples{
+X <- simulate_svar(svar_example(), 200)
+dim(X)
+}

@@ -30,3 +30,9 @@ need not be the exact minimiser of the score (in the accompanying simulations th
 \code{dag_exact()} is the earlier name of \code{dag_full()} and is kept for existing code; the search is over all orderings but is not an
   exact minimiser of the score.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+d <- dag_full(X, 2, ebic_gamma = 0.5)
+d$parents
+}

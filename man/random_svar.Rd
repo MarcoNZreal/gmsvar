@@ -38,3 +38,7 @@ Draws a sparse acyclic \eqn{A_0}, lag matrices with autoregressive diagonals and
 and innovation variances, rescaling the lag matrices until the largest companion root is below \code{max_root}.
 The call is reproducible from \code{seed} and leaves the caller's random-number stream unchanged.
 }
+\examples{
+m <- random_svar(k = 5, p = 1, seed = 1)
+round(m$A0, 2)
+}

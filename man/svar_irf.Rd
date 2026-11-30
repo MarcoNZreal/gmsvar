@@ -18,3 +18,9 @@ array [response, shock, horizon 0..h].
 Responses of each series to a one-standard-deviation structural shock, from the estimated \eqn{A_0}, lag matrices and shock variances.
 Responses to shocks whose contemporaneous links are \code{"reversible"} in \code{svar_edges} depend on the member of the equivalence class chosen.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+round(svar_irf(fit, 4)[, , 1], 3)
+}

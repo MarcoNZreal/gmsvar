@@ -24,3 +24,9 @@ adjacent, lag-to-current links oriented by the arrow of time, v-structures from 
 extension to a DAG. The PC1 pruning stage is switched off by default. This is not the \pkg{tigramite} implementation
 (there is no MCI stage), and in the accompanying simulations it was never more accurate than the BIC search.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+d <- dag_pcts(X, 2)
+d$parents
+}

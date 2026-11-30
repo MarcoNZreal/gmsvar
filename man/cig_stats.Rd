@@ -21,3 +21,9 @@ Partial correlations and tests in the window
 The t-test uses \code{N - (m - 1)} degrees of freedom, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001);
   with an estimated mean the exact value is \code{N - m}. The difference is negligible unless N - m is small.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+s <- cig_stats(X, 2)
+round(s$R[1:3, 1:3], 2)
+}

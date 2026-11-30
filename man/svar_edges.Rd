@@ -25,3 +25,9 @@ An arrow identified through lag exclusions is only as reliable as those exclusio
   search dropped weak lagged links, and the resulting arrows were reported as compelled although the data did not identify them;
   a spurious lagged link has the same effect. Arrows identified by the contemporaneous graph do not depend on the lagged links.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+fit <- gmsvar(X, p = 2)
+svar_edges(fit)
+}

@@ -10,6 +10,10 @@
 
 #' Example SVAR(2) in three variables
 #' @return a list with \code{A0}, \code{A} (list of lag matrices) and \code{sig2}.
+#' @examples
+#' m <- svar_example()
+#' m$A0
+#' m$sig2
 #' @export
 svar_example <- function() model1()
 
@@ -27,6 +31,9 @@ svar_example <- function() model1()
 #' @param off1 number of non-zero off-diagonal entries of the lag-1 matrix.
 #' @param off2 number of non-zero entries of each lag matrix of order 2 and higher.
 #' @return an SVAR list (see \code{svar_example}).
+#' @examples
+#' m <- random_svar(k = 5, p = 1, seed = 1)
+#' round(m$A0, 2)
 #' @export
 random_svar <- function(k = 15, p = 2, seed = 15015, max_root = 0.9, parents = 1.3, off1 = round(1.5 * k), off2 = round(0.93 * k))
   random_svar_impl(k, p, seed, parents = parents, off1 = off1, off2 = off2, max_root = max_root)
@@ -38,6 +45,9 @@ random_svar <- function(k = 15, p = 2, seed = 15015, max_root = 0.9, parents = 1
 #' @param errors \code{"gaussian"} or \code{"t"}.
 #' @param df degrees of freedom for t errors.
 #' @return an n by k matrix.
+#' @examples
+#' X <- simulate_svar(svar_example(), 200)
+#' dim(X)
 #' @export
 simulate_svar <- function(m, n, burn = 500, errors = "gaussian", df = 5) simulate_svar_impl(m, n, burn, errors, df)
 
@@ -45,6 +55,10 @@ simulate_svar <- function(m, n, burn = 500, errors = "gaussian", df = 5) simulat
 #' @param X n by k matrix.
 #' @param lags lag order.
 #' @return matrix with columns X_t, X_{t-1}, ..., X_{t-lags} (current variables first).
+#' @examples
+#' X <- simulate_svar(svar_example(), 50)
+#' W <- window_matrix(X, 2)
+#' dim(W)
 #' @export
 window_matrix <- function(X, lags) window_mat(as.matrix(X), lags)
 
@@ -54,6 +68,11 @@ window_matrix <- function(X, lags) window_mat(as.matrix(X), lags)
 #' @return list with \code{R} (partial correlations), \code{t}, \code{pt} (t-test p-values), \code{pz} (Fisher-z p-values), \code{nv}, \code{m}.
 #' @details The t-test uses \code{N - (m - 1)} degrees of freedom, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001);
 #'   with an estimated mean the exact value is \code{N - m}. The difference is negligible unless N - m is small.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' s <- cig_stats(X, 2)
+#' round(s$R[1:3, 1:3], 2)
 #' @export
 cig_stats <- function(X, lags) {
   X <- as.matrix(X); m <- ncol(X) * (lags + 1); N <- nrow(X) - lags
@@ -71,6 +90,11 @@ cig_stats <- function(X, lags) {
 #'   (Sidak-Holm step-down on Fisher-z p-values), \code{"BH"}, \code{"BIC"} (cutoff \eqn{|t| > \sqrt{\log n}}).
 #' @param alpha significance level.
 #' @return symmetric logical m by m matrix of selected edges.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' E <- cig_select(cig_stats(X, 2), k = 3, lags = 2, method = "BIC")
+#' sum(E[upper.tri(E)])
 #' @export
 cig_select <- function(stats, k, lags, method = "BIC", alpha = 0.05) { E <- select_edges(stats, k, lags, method, alpha); E | t(E) }
 
@@ -79,6 +103,11 @@ cig_select <- function(stats, k, lags, method = "BIC", alpha = 0.05) { E <- sele
 #' @param lags lag order.
 #' @param method \code{"AGL"} (adaptive graphical lasso, EBIC), \code{"ANW"} (adaptive node-wise lasso) or \code{"NW"} (node-wise lasso).
 #' @return symmetric logical m by m matrix.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' E <- cig_screen(X, 2, method = "ANW")
+#' sum(E[upper.tri(E)])
 #' @export
 cig_screen <- function(X, lags, method = c("ANW", "AGL", "NW")) screen_graph(as.matrix(X), lags, ncol(X), match.arg(method))
 
@@ -94,6 +123,11 @@ cig_screen <- function(X, lags, method = c("ANW", "AGL", "NW")) screen_graph(as.
 #' @return list with \code{parents} (parents of each current variable, window indices) and \code{score}.
 #' @details \code{dag_exact()} is the earlier name of \code{dag_full()} and is kept for existing code; the search is over all orderings but is not an
 #'   exact minimiser of the score.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' d <- dag_full(X, 2, ebic_gamma = 0.5)
+#' d$parents
 #' @export
 dag_full <- function(X, lags, E = NULL, ebic_gamma = 0) learn_dag(as.matrix(X), lags, ncol(X), E, ebic_gamma = ebic_gamma)
 
@@ -110,12 +144,22 @@ dag_exact <- dag_full
 #'   graph on some series in the accompanying simulations, and three restarts lowered the mean number of errors from 13.2 to 11.7.
 #' @param restart \code{"random"} (default) or \code{"perturb"} (iterated local search from the incumbent).
 #' @param seed seed (the caller's random stream is preserved).
+#' @return list with \code{parents} (parents of each current variable, window indices), \code{score}, \code{order} (the
+#'   ordering of the current variables found) and the numbers of node problems solved (\code{evals}) and reused (\code{hits}).
+#' @examples
+#' m <- random_svar(k = 8, p = 1, seed = 8)
+#' set.seed(1)
+#' X <- simulate_svar(m, 500)
+#' d <- dag_heuristic(X, 1, ebic_gamma = 0.5)
+#' dag_compare(d$parents, true_parent_sets(m), k = 8, p = 1)
 #' @export
 dag_heuristic <- function(X, lags, E = NULL, restarts = 3, seed = 1, restart = "random", ebic_gamma = 0) learn_dag_heur(as.matrix(X), lags, ncol(X), E, restarts, seed, restart = restart, ebic_gamma = ebic_gamma)
 
 #' Parent sets of a model and DAG error metrics
 #' @param m an SVAR list.
 #' @return a list of true parent sets in window indices.
+#' @examples
+#' true_parent_sets(svar_example())
 #' @export
 true_parent_sets <- function(m) true_parents(m)
 
@@ -124,6 +168,11 @@ true_parent_sets <- function(m) true_parents(m)
 #' @param k number of series.
 #' @param p lag order.
 #' @return named vector with skeleton counts (contemporaneous and lagged) and indicators of exact skeleton and equivalence-class recovery.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' dag_compare(fit$parents, true_parent_sets(svar_example()), k = 3, p = 2)
 #' @export
 dag_compare <- function(est, truth, k, p) dag_metrics(est, truth, k, k * (p + 1))
 

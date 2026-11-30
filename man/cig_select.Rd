@@ -24,3 +24,9 @@ symmetric logical m by m matrix of selected edges.
 \description{
 All rules rank the pairs identically (by the absolute partial correlation); they differ only in the cutoff.
 }
+\examples{
+set.seed(1)
+X <- simulate_svar(svar_example(), 300)
+E <- cig_select(cig_stats(X, 2), k = 3, lags = 2, method = "BIC")
+sum(E[upper.tri(E)])
+}

@@ -15,3 +15,6 @@ a list of true parent sets in window indices.
 \description{
 Parent sets of a model and DAG error metrics
 }
+\examples{
+true_parent_sets(svar_example())
+}
