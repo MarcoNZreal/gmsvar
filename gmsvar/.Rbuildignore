@@ -1,0 +1,4 @@
+^README\.md$
+^\.git$
+^.*\.Rcheck$
+^cran-comments\.md$
