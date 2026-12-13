@@ -9,6 +9,9 @@ model1 <- function() {
        sig2 = c(.09, .04, .025))
 }
 
+# remove a least-squares linear trend (and the mean) from each column
+detrend_cols <- function(X) { tt <- seq_len(nrow(X)); Z <- cbind(1, tt); X - Z %*% solve(crossprod(Z), crossprod(Z, X)) }
+
 random_svar_impl <- function(k = 15, p = 2, seed = 15015, parents = 1.3, off1 = round(1.5 * k), off2 = round(k * 0.93), max_root = 0.9) {
   old <- if (exists(".Random.seed", envir = .GlobalEnv)) get(".Random.seed", envir = .GlobalEnv) else NULL
   on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = .GlobalEnv) else if (exists(".Random.seed", envir = .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv))
@@ -64,14 +67,14 @@ window_mat <- function(X, lags) {
   do.call(cbind, lapply(0:lags, function(i) X[(lags + 1 - i):(n - i), , drop = FALSE]))
 }
 
-# cigts.m: V = corrcoef(G); W = inv(V); R = -W / (s s');  df = nv - (m-1)
+# cigts.m: V = corrcoef(G); W = inv(V); R = -W / (s s');  df = nv - m (cigts.m used nv - (m-1))
 cigts_stats <- function(X, lags, G = NULL) {
   if (is.null(G)) G <- window_mat(X, lags)   # G: a window matrix supplied directly (window bootstrap)
   nv <- nrow(G); m <- ncol(G)
   W <- solve(cor(G))
   s <- sqrt(diag(W))
   R <- -W / outer(s, s); diag(R) <- 1
-  df <- nv - (m - 1)
+  df <- nv - m   # residual df: m - 1 regressors and an intercept (0.5.1 and earlier used nv - (m - 1))
   r <- pmax(pmin(R, 1 - 1e-9), -1 + 1e-9)
   tt <- r * sqrt(df) / sqrt(1 - r^2)
   pt_ <- 2 * pt(abs(tt), df, lower.tail = FALSE)

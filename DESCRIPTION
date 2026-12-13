@@ -1,7 +1,7 @@
 Package: gmsvar
 Type: Package
 Title: Graphical Identification of Structural Vector Autoregressions
-Version: 0.5.1
+Version: 0.5.2
 Authors@R: c(person("Marco", "Reale", role = c("aut", "cre"), email = "marco.reale@canterbury.ac.nz"),
              person("Anna", "Lin", role = "aut"),
              person("Granville", "Tunnicliffe Wilson", role = "aut"),
@@ -17,13 +17,13 @@ Description: Identifies a structural vector autoregression (VAR) from the data b
     restricts the search to a conditional independence graph of the window of current and lagged variables,
     estimated by partial-correlation tests or penalised screens or supplied by the user. Also included are impulse
     responses, a moving-block bootstrap of the stability of the graph, and tools for simulating sparse structural
-    VARs and scoring estimated graphs.
+    VAR models and scoring estimated graphs.
 URL: https://github.com/MarcoNZreal/gmsvar
 BugReports: https://github.com/MarcoNZreal/gmsvar/issues
 License: GPL (>= 2)
 Encoding: UTF-8
 Roxygen: list(markdown = FALSE)
 RoxygenNote: 7.3.2
-Imports: stats, utils, graphics
+Imports: stats, utils, graphics, grDevices
 Suggests: testthat (>= 3.0.0)
 Config/testthat/edition: 3

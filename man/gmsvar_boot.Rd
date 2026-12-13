@@ -42,7 +42,8 @@ the raw series are concatenated and the windows are formed afterwards, so that a
 
 The frequencies measure stability, not the probability that a link or an arrow is correct. In simulations from a fitted model the fit
 oriented each arrow correctly in about nine series in ten, while the bootstrap of those same series kept the arrow in only 57 to 83 per cent
-of the resamples: bootstrap frequencies understate the reliability of an orientation, and a frequency well below one is not by itself evidence against it.
+of the resamples: in that calibration bootstrap frequencies substantially understated the reliability of an orientation, and a frequency well below one
+is not by itself evidence against an arrow.
 }
 \examples{
 set.seed(1)

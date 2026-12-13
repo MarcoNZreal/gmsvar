@@ -12,7 +12,7 @@ window_matrix(X, lags)
 \item{lags}{lag order.}
 }
 \value{
-matrix with columns X_t, X_{t-1}, ..., X_{t-lags} (current variables first).
+matrix with columns \eqn{X_t, X_{t-1}, \dots, X_{t-lags}} (current variables first).
 }
 \description{
 Window matrix

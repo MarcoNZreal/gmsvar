@@ -18,8 +18,8 @@ list with \code{R} (partial correlations), \code{t}, \code{pt} (t-test p-values)
 Partial correlations and tests in the window
 }
 \details{
-The t-test uses \code{N - (m - 1)} degrees of freedom, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001);
-  with an estimated mean the exact value is \code{N - m}. The difference is negligible unless N - m is small.
+The t-test uses the residual degrees of freedom \code{N - m} of the regression on the other m - 1 window variables and an intercept.
+  Versions up to 0.5.1 used \code{N - (m - 1)}, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001).
 }
 \examples{
 set.seed(1)

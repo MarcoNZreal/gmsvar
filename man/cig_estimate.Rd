@@ -17,7 +17,7 @@ or a penalised screen (\code{"AGL"}, \code{"ANW"}, \code{"NW"}).}
 \item{alpha}{level for the test-based rules.}
 }
 \value{
-symmetric logical matrix of dimension k(p+1), columns ordered X_t, X_{t-1}, ..., X_{t-p}.
+symmetric logical matrix of dimension k(p+1), columns ordered \eqn{X_t, X_{t-1}, \dots, X_{t-p}}.
 }
 \description{
 Convenience wrapper that returns a logical k(p+1) by k(p+1) conditional independence graph of the window, by a partial-correlation

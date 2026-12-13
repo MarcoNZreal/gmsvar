@@ -1,3 +1,28 @@
+# gmsvar 0.5.2
+
+* `plot()` gains `node_col`, `edge_col`, `lag_col` and `text_col`: one colour, or one per series (named or in series order); a
+  colour per series for the edges colours each arrow by the series it comes from.
+* New `plot_irf()`: impulse responses to one-standard-deviation structural shocks in a grid of panels, with optional
+  pointwise bands from a moving-block bootstrap of the window rows with the graph held fixed (give the data `X`), selection
+  of shocks and responses, cumulative responses and colours per shock. `svar_irf()` is unchanged.
+* `plot(fit, lagged = TRUE)` draws the whole structural VAR: one column per time point from t - p to t, the lagged links as grey
+  arrows into the current variables and the contemporaneous links in the column of t, with compelled arrows solid and reversible edges
+  dashed; edges are curved where a straight line would cross a node. `plot(fit)` is unchanged.
+* `svar_roots()` gives the moduli of the companion roots of a fit or a model; `summary()` notes a fitted root of modulus above 0.97,
+  since the methods assume a stable VAR.
+* `gmsvar(..., trend = TRUE)` removes a linear trend from each series, for series that are stationary around a trend;
+  `gmsvar_boot()` respects it.
+* `svar_compare()` reports the overlap of the contemporaneous skeletons and of the lagged links of two fits (Jaccard index) and the
+  share of jointly compelled edges with the same direction, for comparing sub-samples, lag orders or detrended and raw fits.
+* The message printed by `gmsvar_boot()` and its documentation now say that bootstrap frequencies may
+  substantially understate the reliability of an orientation, instead of stating it as a general property.
+  No change to any result.
+* `cig_stats()` and the test-based screens (`cig_select()`, the `screen` argument of `gmsvar()`) now use the
+  residual degrees of freedom N - m of the regression on the other m - 1 window variables and an intercept;
+  0.5.1 and earlier used N - (m - 1). The t-statistics shrink by the factor sqrt((N - m) / (N - m + 1)) and
+  the t-test p-values change slightly, so a screen can keep a slightly different set of pairs. The ranking of
+  the pairs, the Fisher-z statistics, SIN and every unscreened fit are unchanged.
+
 # gmsvar 0.5.1
 
 * Documentation only, prepared for CRAN: every exported function has a runnable example, `dag_heuristic()` and

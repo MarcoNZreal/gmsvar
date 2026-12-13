@@ -54,7 +54,7 @@ simulate_svar <- function(m, n, burn = 500, errors = "gaussian", df = 5) simulat
 #' Window matrix
 #' @param X n by k matrix.
 #' @param lags lag order.
-#' @return matrix with columns X_t, X_{t-1}, ..., X_{t-lags} (current variables first).
+#' @return matrix with columns \eqn{X_t, X_{t-1}, \dots, X_{t-lags}} (current variables first).
 #' @examples
 #' X <- simulate_svar(svar_example(), 50)
 #' W <- window_matrix(X, 2)
@@ -66,8 +66,8 @@ window_matrix <- function(X, lags) window_mat(as.matrix(X), lags)
 #' @param X n by k matrix.
 #' @param lags lag order.
 #' @return list with \code{R} (partial correlations), \code{t}, \code{pt} (t-test p-values), \code{pz} (Fisher-z p-values), \code{nv}, \code{m}.
-#' @details The t-test uses \code{N - (m - 1)} degrees of freedom, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001);
-#'   with an estimated mean the exact value is \code{N - m}. The difference is negligible unless N - m is small.
+#' @details The t-test uses the residual degrees of freedom \code{N - m} of the regression on the other m - 1 window variables and an intercept.
+#'   Versions up to 0.5.1 used \code{N - (m - 1)}, the convention of \code{cigts} (Reale and Tunnicliffe Wilson, 2001).
 #' @examples
 #' set.seed(1)
 #' X <- simulate_svar(svar_example(), 300)
@@ -187,7 +187,7 @@ dag_compare <- function(est, truth, k, p) dag_metrics(est, truth, k, k * (p + 1)
 #' @param method a rule of \code{cig_select} (\code{"GMTS-ua"}, \code{"GMTS-Bonf"}, \code{"GMTS-Sidak"}, \code{"SIN"}, \code{"BH"}, \code{"BIC"})
 #'   or a penalised screen (\code{"AGL"}, \code{"ANW"}, \code{"NW"}).
 #' @param alpha level for the test-based rules.
-#' @return symmetric logical matrix of dimension k(p+1), columns ordered X_t, X_{t-1}, ..., X_{t-p}.
+#' @return symmetric logical matrix of dimension k(p+1), columns ordered \eqn{X_t, X_{t-1}, \dots, X_{t-p}}.
 #' @examples
 #' set.seed(1); X <- simulate_svar(svar_example(), 600)
 #' E <- cig_estimate(X, 2, "GMTS-ua", alpha = 0.3)
@@ -216,7 +216,7 @@ cig_estimate <- function(X, p, method = "GMTS-ua", alpha = 0.05) {
 #' @param p lag order, or \code{NULL} to choose it with \code{ic} (or from the dimension of \code{cig}).
 #' @param pmax largest order considered.
 #' @param ic \code{"AIC"} (default), \code{"BIC"} or \code{"HQ"}. In the accompanying simulations BIC and HQ underfitted when higher-order lags were weak, which hurt the graph; AIC overfitted slightly at a small cost.
-#' @param cig optional initial CIG: a logical (or 0/1) matrix of dimension k(p+1) by k(p+1) over the window (X_t, X_{t-1}, ..., X_{t-p}),
+#' @param cig optional initial CIG: a logical (or 0/1) matrix of dimension k(p+1) by k(p+1) over the window \eqn{(X_t, X_{t-1}, \dots, X_{t-p})},
 #'   or k by k, in which case it constrains the contemporaneous pairs only and every lagged pair is allowed. Only pairs involving a current variable matter.
 #'   A window CIG fixes the lag order (p = dimension / k - 1) when \code{p} is not given; with a k by k CIG the lag order is chosen by \code{ic} as usual.
 #' @param screen stage 1 of the two-stage method, a shortcut for \code{cig_estimate}: \code{"none"} (default), \code{"auto"} (the rule of version 0.3.0: none if k <= 20, otherwise \code{"ANW"}), a rule of \code{cig_select} (e.g. \code{"BIC"}, \code{"GMTS-ua"}, \code{"SIN"}) or a penalised screen
@@ -226,6 +226,8 @@ cig_estimate <- function(X, p, method = "GMTS-ua", alpha = 0.05) {
 #'   \code{"exact"}, the name used up to version 0.4.2, is accepted as a synonym of \code{"full"}; the search is not an exact minimiser of the score.
 #' @param restarts number of further starts of the heuristic search (0 = greedy start and local search only; not recommended in large systems, see \code{dag_heuristic}).
 #' @param ebic_gamma extended-BIC parameter: the penalty per parent is \code{log(N) + 2 * ebic_gamma * log(m - 1)}, with m the window dimension; 0 gives the BIC. The default 0.5 was about as accurate as the BIC for k <= 7 and much more accurate for k >= 20 in the accompanying simulations.
+#' @param trend logical; remove a linear time trend from each series (by least squares) before the analysis, for series that are
+#'   stationary around a linear trend. The default removes the means only.
 #' @return an object of class \code{gmsvar}: \code{p}, \code{order} (lag-order criteria, if used), \code{cig} (the initial graph used, or \code{NULL}),
 #'   \code{parents}, \code{score}, \code{svar} (estimated SVAR, see \code{svar_estimate}), \code{compelled} (k by k logical: contemporaneous
 #'   arrows common to every DAG in the equivalence class under the time ordering, given the estimated lagged links),
@@ -237,7 +239,7 @@ cig_estimate <- function(X, p, method = "GMTS-ua", alpha = 0.05) {
 #' fit$p; fit$parents
 #' summary(fit)
 #' @export
-gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none", alpha = 0.05, search = "auto", restarts = 3, ebic_gamma = 0.5) {
+gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none", alpha = 0.05, search = "auto", restarts = 3, ebic_gamma = 0.5, trend = FALSE) {
   ic <- match.arg(ic, c("AIC", "BIC", "HQ")); search <- match.arg(search, c("auto", "full", "exact", "heuristic")); if (search == "exact") search <- "full"   # "exact": name used up to 0.4.2
   nm <- if (!is.null(colnames(X))) colnames(X) else paste0("X", seq_len(ncol(X)))
   X <- as.matrix(X)
@@ -246,7 +248,7 @@ gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none
   sdv <- apply(X, 2, stats::sd); if (any(!is.finite(sdv)) || any(sdv <= 1e-10 * max(sdv))) stop(sprintf("X has constant column(s): %s; remove them first", paste(which(!is.finite(sdv) | sdv <= 1e-10 * max(sdv)), collapse = ", ")))
   if (qr(scale(X, scale = FALSE))$rank < ncol(X)) stop("the columns of X are linearly dependent (e.g. an aggregate and all its components); remove the redundant series first")
   if (!is.null(p) && (length(p) != 1 || !is.finite(p) || p < 1 || p != round(p))) stop("p must be a positive integer")
-  X <- scale(X, scale = FALSE); k <- ncol(X); ord <- NULL
+  X <- if (isTRUE(trend)) detrend_cols(X) else scale(X, scale = FALSE); k <- ncol(X); ord <- NULL
   if (identical(screen, "auto")) screen <- if (k <= 20) "none" else "ANW"   # legacy rule of version 0.3.0
   if (!is.null(cig)) {
     cig <- as.matrix(cig); d <- nrow(cig)
@@ -273,7 +275,7 @@ gmsvar <- function(X, p = NULL, pmax = 6, ic = "AIC", cig = NULL, screen = "none
   if (search == "auto") search <- if (k <= 10) "full" else "heuristic"
   fit <- if (search == "full") dag_full(X, p, E, ebic_gamma = ebic_gamma) else dag_heuristic(X, p, E, restarts = restarts, ebic_gamma = ebic_gamma)
   out <- list(p = p, order = ord, cig = E, parents = fit$parents, score = fit$score, k = k, names = nm,
-              screen = if (is.null(cig)) screen else "user cig", search = search, cig_user = !is.null(cig), alpha = alpha, ebic_gamma = ebic_gamma, restarts = restarts)
+              screen = if (is.null(cig)) screen else "user cig", search = search, cig_user = !is.null(cig), alpha = alpha, ebic_gamma = ebic_gamma, restarts = restarts, trend = isTRUE(trend))
   out$svar <- svar_estimate(X, p, fit$parents, nm)
   out$compelled <- cpdag_cc(fit$parents, k, k * (p + 1))
   out$compelled_contemporaneous <- cpdag_cc(lapply(fit$parents, function(P) P[P <= k]), k, k)   # without the lagged parents

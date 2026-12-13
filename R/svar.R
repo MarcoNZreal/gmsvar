@@ -18,8 +18,13 @@
 #' round(s$B0, 2)
 #' @export
 svar_estimate <- function(X, p, parents, names = NULL) {
-  X <- as.matrix(X); k <- ncol(X); G <- scale(window_mat(X, p), scale = FALSE); n <- nrow(G)   # window columns centred, as in the search covariance
-  nm <- if (is.null(names)) paste0("X", seq_len(k)) else names
+  X <- as.matrix(X); k <- ncol(X)
+  svar_estimate_window(window_mat(X, p), k, p, parents, if (is.null(names)) paste0("X", seq_len(k)) else names)
+}
+
+# least squares from a window matrix (rows = window observations), used by svar_estimate and the bootstrap of plot_irf
+svar_estimate_window <- function(G, k, p, parents, nm) {
+  G <- scale(G, scale = FALSE); n <- nrow(G)   # window columns centred, as in the search covariance
   B0 <- matrix(0, k, k, dimnames = list(nm, nm)); B0se <- B0; A <- A_se <- vector("list", p)
   for (l in seq_len(p)) A[[l]] <- A_se[[l]] <- matrix(0, k, k, dimnames = list(nm, nm))
   sig2 <- numeric(k)
@@ -80,7 +85,7 @@ summary.gmsvar <- function(object, ...) {
   e <- svar_edges(object); cc <- e[e$lag == 0, ]
   structure(list(fit = object, edges = e, n_contemporaneous = nrow(cc), n_compelled = sum(cc$status == "compelled"),
                  n_compelled_contemporaneous = sum(cc$identified_by == "contemporaneous graph"), n_compelled_lags = sum(cc$identified_by == "lag exclusions"),
-                 n_lagged = sum(e$lag > 0)), class = "summary.gmsvar")
+                 n_lagged = sum(e$lag > 0), max_root = svar_roots(object)[1]), class = "summary.gmsvar")
 }
 
 #' @export
@@ -95,6 +100,7 @@ print.summary.gmsvar <- function(x, digits = 3, ...) {
   cat("\nInnovation standard deviations:\n"); print(round(setNames(sqrt(f$svar$sig2), f$names), digits))
   if (any(e$status == "reversible")) cat("\nNote: orientations marked 'reversible' are not identified by the data; the reported DAG is one member of the class.\n")
   if (x$n_compelled_lags > 0) cat("\nNote: orientations identified by 'lag exclusions' hold only if the lagged links absent from the estimate are truly absent.\n")
+  if (!is.null(x$max_root) && x$max_root > 0.97) cat(sprintf("\nNote: the fitted VAR has a root of modulus %.3f, close to the unit circle; the methods of this package assume a stable (stationary) VAR.\n", x$max_root))
   invisible(x)
 }
 
@@ -111,8 +117,10 @@ print.summary.gmsvar <- function(x, digits = 3, ...) {
 #' fit <- gmsvar(X, p = 2)
 #' round(svar_irf(fit, 4)[, , 1], 3)
 #' @export
-svar_irf <- function(fit, h = 12) {
-  s <- fit$svar; k <- fit$k; p <- s$p; P0 <- solve(s$A0); Phi <- lapply(s$A, function(a) P0 %*% a)
+svar_irf <- function(fit, h = 12) irf_core(fit$svar, h)
+
+irf_core <- function(s, h) {
+  k <- nrow(s$A0); p <- s$p; P0 <- solve(s$A0); Phi <- lapply(s$A, function(a) P0 %*% a)
   Th <- vector("list", h + 1); Th[[1]] <- diag(k)
   for (t in seq_len(h)) { acc <- matrix(0, k, k); for (l in seq_len(min(t, p))) acc <- acc + Phi[[l]] %*% Th[[t - l + 1]]; Th[[t + 1]] <- acc }
   out <- array(0, c(k, k, h + 1), dimnames = list(response = s$names, shock = s$names, horizon = 0:h))
@@ -120,35 +128,176 @@ svar_irf <- function(fit, h = 12) {
   out
 }
 
-#' Plot the contemporaneous DAG
+#' Plot impulse responses of the estimated SVAR
 #'
-#' Circular layout; arrows show orientations common to the whole equivalence class, plain lines show reversible edges.
-#' Edge labels give the estimated coefficients.
+#' Draws the responses of each series to one-standard-deviation structural shocks (\code{svar_irf}) in a grid, one panel per shock and
+#' response, with optional pointwise bootstrap bands.
+#'
+#' The bands, drawn when the data \code{X} are supplied, come from a moving-block bootstrap of the rows of the window matrix
+#' (as in \code{gmsvar_boot(..., resample = "windows")}): the coefficients are re-estimated on each resample with the graph of \code{fit}
+#' held fixed, so the bands reflect the uncertainty of the coefficients given the graph, not the uncertainty of the graph itself.
+#' Responses to shocks of series whose contemporaneous edges are \code{"reversible"} depend on the member of the equivalence class
+#' that the search returned; a message says so.
+#' @param fit a \code{gmsvar} object.
+#' @param h largest horizon.
+#' @param X optional: the data used for \code{fit}; if given, bootstrap bands are drawn.
+#' @param B number of bootstrap resamples.
+#' @param level coverage of the pointwise percentile bands.
+#' @param block block length of the moving-block bootstrap.
+#' @param seed seed of the bootstrap (the caller's random stream is preserved).
+#' @param shocks,responses series to show (names or indices); default all.
+#' @param cumulative logical; plot cumulative responses (for example, the response of the level when the series are differences).
+#' @param col line colour: one colour, or one per series, in which case each panel takes the colour of its shock.
+#' @param band_col colour of the bands; default \code{col} made transparent.
+#' @param ... passed to \code{plot} in every panel.
+#' @return invisibly, a list with \code{irf} (array [response, shock, horizon]) and, with bands, \code{lower} and \code{upper}.
+#' @seealso \code{svar_irf}.
+#' @examples
+#' set.seed(1)
+#' X <- simulate_svar(svar_example(), 300)
+#' fit <- gmsvar(X, p = 2)
+#' plot_irf(fit, h = 10)
+#' plot_irf(fit, h = 10, X = X, B = 50, col = c("#1b9e77", "#d95f02", "#7570b3"))
+#' @export
+plot_irf <- function(fit, h = 12, X = NULL, B = 200, level = 0.9, block = 8, seed = 1, shocks = NULL, responses = NULL,
+                     cumulative = FALSE, col = "black", band_col = NULL, ...) {
+  if (!inherits(fit, "gmsvar")) stop("fit must be a gmsvar object")
+  k <- fit$k; p <- fit$p; nm <- fit$names
+  pick <- function(v, what) { if (is.null(v)) return(seq_len(k)); i <- if (is.character(v)) match(v, nm) else as.integer(v)
+    if (anyNA(i) || any(i < 1 | i > k)) stop(sprintf("unknown %s", what)); i }
+  sh <- pick(shocks, "shocks"); rs <- pick(responses, "responses")
+  col <- series_cols(col, nm, "col"); band <- if (is.null(band_col)) grDevices::adjustcolor(col, alpha.f = 0.25) else series_cols(band_col, nm, "band_col")
+  acc <- function(a) { if (!cumulative) return(a); b <- aperm(apply(a, c(1, 2), cumsum), c(2, 3, 1)); dimnames(b) <- dimnames(a); b }
+  irf <- acc(svar_irf(fit, h)); out <- list(irf = irf)
+  if (!is.null(X)) {
+    X <- as.matrix(X); G0 <- window_mat(if (isTRUE(fit$trend)) detrend_cols(X) else scale(X, scale = FALSE), p); len <- nrow(G0)
+    if (block < 1 || block > len) stop(sprintf("block must be between 1 and the number of window observations (%d)", len))
+    old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
+    on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = globalenv()) else if (exists(".Random.seed", envir = globalenv())) rm(".Random.seed", envir = globalenv()))
+    set.seed(seed); draws <- array(NA_real_, c(k, k, h + 1, B))
+    for (b in seq_len(B)) {
+      st <- sample.int(len - block + 1, ceiling(len / block), replace = TRUE); idx <- unlist(lapply(st, function(s) s:(s + block - 1)))[seq_len(len)]
+      draws[, , , b] <- acc(irf_core(svar_estimate_window(G0[idx, , drop = FALSE], k, p, fit$parents, nm), h))
+    }
+    a <- (1 - level) / 2
+    out$lower <- apply(draws, 1:3, stats::quantile, probs = a, names = FALSE); out$upper <- apply(draws, 1:3, stats::quantile, probs = 1 - a, names = FALSE)
+    dimnames(out$lower) <- dimnames(out$upper) <- dimnames(irf)
+  }
+  e <- svar_edges(fit); rev <- unique(unlist(e[e$lag == 0 & e$status == "reversible", c("from", "to")]))
+  if (length(intersect(nm[sh], rev))) message("Some contemporaneous edges are reversible: responses to shocks of ", paste(intersect(nm[sh], rev), collapse = ", "),
+                                                " depend on the member of the equivalence class returned by the search.")
+  op <- graphics::par(mfrow = c(length(rs), length(sh)), mar = c(2.6, 2.6, 1.8, 0.6), mgp = c(1.5, 0.45, 0), tcl = -0.25, cex = 0.75)
+  on.exit(graphics::par(op), add = TRUE)
+  hz <- 0:h
+  for (r in rs) for (j in sh) {
+    y <- irf[r, j, ]; rng <- range(c(0, y, if (!is.null(X)) c(out$lower[r, j, ], out$upper[r, j, ])))
+    graphics::plot(hz, y, type = "n", ylim = rng, xlab = "horizon", ylab = "", main = sprintf("%s shock -> %s", nm[j], nm[r]), font.main = 1, ...)
+    graphics::abline(h = 0, col = "grey60", lty = 3)
+    if (!is.null(X)) graphics::polygon(c(hz, rev(hz)), c(out$lower[r, j, ], rev(out$upper[r, j, ])), col = band[j], border = NA)
+    graphics::lines(hz, y, col = col[j], lwd = 1.6)
+  }
+  invisible(out)
+}
+
+#' Plot the estimated structural VAR
+#'
+#' With \code{lagged = FALSE} (the default) the contemporaneous DAG is drawn in a circular layout. With \code{lagged = TRUE} the whole
+#' structural VAR is drawn: one column per time point, from \eqn{t-p} on the left to \eqn{t} on the right, one row per series, the lagged
+#' links as grey arrows into the current variables and the contemporaneous links in the column of \eqn{t}. In both layouts solid arrows show
+#' orientations common to the whole equivalence class under the time ordering and dashed lines show reversible edges; lagged variables
+#' without a link are drawn in grey. Edges are curved where a straight line would cross another node.
 #' @param x a \code{gmsvar} object.
-#' @param labels logical; print coefficients on the edges.
+#' @param labels logical; print the estimated coefficients on the edges (default \code{TRUE} for the contemporaneous plot and \code{FALSE}
+#'   with \code{lagged = TRUE}).
+#' @param lagged logical; draw the lagged variables and links as well.
+#' @param node_col fill colour of the nodes: one colour, or one per series (unnamed in the order of the series, or named by series).
+#' @param edge_col colour of the contemporaneous edges: one colour, or one per series, in which case each edge takes the colour of the
+#'   series it comes from.
+#' @param lag_col colour of the lagged links (\code{lagged = TRUE}): one colour, or one per series, by the series the link comes from.
+#' @param text_col colour of the node labels: one colour or one per series.
 #' @param ... passed to \code{plot}.
 #' @return the \code{gmsvar} object, invisibly; called for its side effect, the plot.
+#' @seealso \code{svar_dot} for a Graphviz description of the same graph.
 #' @examples
 #' set.seed(1)
 #' X <- simulate_svar(svar_example(), 300)
 #' fit <- gmsvar(X, p = 2)
 #' plot(fit)
+#' plot(fit, lagged = TRUE)
+#' # colour by series: nodes, and arrows by the series they come from
+#' cols <- c(X1 = "#1b9e77", X2 = "#d95f02", X3 = "#7570b3")
+#' plot(fit, lagged = TRUE, node_col = grDevices::adjustcolor(cols, 0.3),
+#'      edge_col = cols, lag_col = cols)
 #' @export
-plot.gmsvar <- function(x, labels = TRUE, ...) {
+plot.gmsvar <- function(x, labels = !lagged, lagged = FALSE, node_col = "white", edge_col = "black", lag_col = "grey45", text_col = "black", ...) {
+  node_col <- series_cols(node_col, x$names, "node_col"); edge_col <- series_cols(edge_col, x$names, "edge_col")
+  lag_col <- series_cols(lag_col, x$names, "lag_col"); text_col <- series_cols(text_col, x$names, "text_col")
+  if (lagged) return(invisible(plot_lagged(x, labels, node_col, edge_col, lag_col, text_col, ...)))
   k <- x$k; ang <- 2 * pi * (seq_len(k) - 1) / k + pi / 2; xy <- cbind(cos(ang), sin(ang))
   graphics::plot(NULL, xlim = c(-1.3, 1.3), ylim = c(-1.25, 1.25), asp = 1, axes = FALSE, xlab = "", ylab = "", ...)
   e <- svar_edges(x); e <- e[e$lag == 0, ]
   for (r in seq_len(nrow(e))) {
     a <- match(e$from[r], x$names); b <- match(e$to[r], x$names); d <- xy[b, ] - xy[a, ]; u <- d / sqrt(sum(d^2))
     p0 <- xy[a, ] + 0.16 * u; p1 <- xy[b, ] - 0.16 * u
-    if (e$status[r] == "compelled") graphics::arrows(p0[1], p0[2], p1[1], p1[2], length = 0.1, lwd = 1.5) else graphics::segments(p0[1], p0[2], p1[1], p1[2], lty = 2, lwd = 1.5)
-    if (labels) { lx <- p0[1] + 0.35 * (p1[1] - p0[1]); ly <- p0[2] + 0.35 * (p1[2] - p0[2]); txt <- sprintf("%.2f", e$coef[r])
-      graphics::rect(lx - graphics::strwidth(txt, cex = 0.65) / 2 - 0.01, ly - graphics::strheight(txt, cex = 0.65) / 2 - 0.015, lx + graphics::strwidth(txt, cex = 0.65) / 2 + 0.01, ly + graphics::strheight(txt, cex = 0.65) / 2 + 0.015, col = "white", border = NA)
-      graphics::text(lx, ly, txt, cex = 0.65, col = "grey25") }
+    if (e$status[r] == "compelled") graphics::arrows(p0[1], p0[2], p1[1], p1[2], length = 0.1, lwd = 1.5, col = edge_col[a]) else graphics::segments(p0[1], p0[2], p1[1], p1[2], lty = 2, lwd = 1.5, col = edge_col[a])
+    if (labels) edge_label(p0[1] + 0.35 * (p1[1] - p0[1]), p0[2] + 0.35 * (p1[2] - p0[2]), e$coef[r], 0.65)
   }
-  graphics::symbols(xy[, 1], xy[, 2], circles = rep(0.15, k), inches = FALSE, add = TRUE, bg = "white")
-  graphics::text(xy[, 1], xy[, 2], x$names, cex = 0.7)
+  for (v in seq_len(k)) graphics::symbols(xy[v, 1], xy[v, 2], circles = 0.15, inches = FALSE, add = TRUE, bg = node_col[v])
+  graphics::text(xy[, 1], xy[, 2], x$names, cex = 0.7, col = text_col)
   invisible(x)
+}
+
+# one colour per series from a single colour, an unnamed vector of length k or a vector named by series
+series_cols <- function(col, nm, what) {
+  if (length(col) == 1) return(rep(col, length(nm)))
+  if (!is.null(names(col))) { if (!all(nm %in% names(col))) stop(sprintf("%s is named but does not name every series", what)); return(unname(col[nm])) }
+  if (length(col) != length(nm)) stop(sprintf("%s must have length 1 or one colour per series (%d)", what, length(nm)))
+  col
+}
+
+edge_label <- function(lx, ly, v, cex) {
+  txt <- sprintf("%.2f", v); w <- graphics::strwidth(txt, cex = cex) / 2 + 0.01; h <- graphics::strheight(txt, cex = cex) / 2 + 0.015
+  graphics::rect(lx - w, ly - h, lx + w, ly + h, col = "white", border = NA)
+  graphics::text(lx, ly, txt, cex = cex, col = "grey25")
+}
+
+# quadratic Bezier from P0 to P1 bent by 'off' perpendicular to the chord (positive = to the left of P0 -> P1)
+bezier_path <- function(P0, P1, off, n = 60) {
+  d <- P1 - P0; nrm <- c(-d[2], d[1]) / sqrt(sum(d^2)); C <- (P0 + P1) / 2 + off * nrm; s <- seq(0, 1, length.out = n)
+  cbind((1 - s)^2 * P0[1] + 2 * s * (1 - s) * C[1] + s^2 * P1[1], (1 - s)^2 * P0[2] + 2 * s * (1 - s) * C[2] + s^2 * P1[2])
+}
+
+# the whole SVAR: columns t-p, ..., t (left to right), one row per series
+plot_lagged <- function(x, labels, node_col, edge_col, lag_col, text_col, ...) {
+  k <- x$k; p <- x$p; nm <- x$names; e <- svar_edges(x); rad <- 0.24
+  pos <- function(v, lag) c(p - lag, k - v + 1)                                      # node centre of series v at lag 'lag'
+  nodes <- do.call(rbind, lapply(0:p, function(l) t(sapply(seq_len(k), function(v) pos(v, l)))))
+  used <- matrix(FALSE, k, p + 1); used[, 1] <- TRUE
+  for (r in seq_len(nrow(e))) used[match(e$from[r], nm), e$lag[r] + 1] <- TRUE
+  op <- graphics::par(mar = c(0.5, 0.5, 0.5, 0.5)); on.exit(graphics::par(op))
+  graphics::plot(NULL, xlim = c(-0.4, p + 0.4 + 0.12 * k), ylim = c(0.6, k + 0.8), asp = 1, axes = FALSE, xlab = "", ylab = "", ...)
+  graphics::text(0:p, k + 0.6, c(sprintf("t-%d", p:1), "t"), cex = 0.75, font = 3)
+  clear <- function(path, P0, P1) { d <- sqrt(outer(path[, 1], nodes[, 1], "-")^2 + outer(path[, 2], nodes[, 2], "-")^2)
+    end <- sqrt((nodes[, 1] - P0[1])^2 + (nodes[, 2] - P0[2])^2) < 1e-9 | sqrt((nodes[, 1] - P1[1])^2 + (nodes[, 2] - P1[2])^2) < 1e-9
+    all(d[, !end, drop = FALSE] > rad + 0.06) }
+  for (r in seq_len(nrow(e))) {
+    lg <- e$lag[r]; P0 <- pos(match(e$from[r], nm), lg); P1 <- pos(match(e$to[r], nm), 0)
+    offs <- if (lg == 0) { span <- abs(P1[2] - P0[2]); sign(P0[2] - P1[2]) * c(0, 0.3 * span + c(0.3, 0.55, 0.8, 1.05)) }   # contemporaneous arcs bend to the right of the t column
+            else c(0, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2)
+    path <- NULL; for (o in offs) { cand <- bezier_path(P0, P1, o); if (clear(cand, P0, P1)) { path <- cand; break } }
+    if (is.null(path)) path <- bezier_path(P0, P1, offs[2])
+    keep <- sqrt((path[, 1] - P0[1])^2 + (path[, 2] - P0[2])^2) > rad & sqrt((path[, 1] - P1[1])^2 + (path[, 2] - P1[2])^2) > rad + 0.02
+    q <- path[keep, , drop = FALSE]; if (nrow(q) < 2) next; nq <- nrow(q)
+    src <- match(e$from[r], nm); col <- if (lg > 0) lag_col[src] else edge_col[src]
+    if (e$status[r] == "reversible") graphics::lines(q, lty = 2, lwd = 1.5, col = col) else {
+      graphics::lines(q, lwd = if (lg > 0) 1 else 1.5, col = col)
+      graphics::arrows(q[nq - 1, 1], q[nq - 1, 2], q[nq, 1], q[nq, 2], length = 0.08, lwd = if (lg > 0) 1 else 1.5, col = col) }
+    if (labels) { il <- max(1, round(0.4 * nq)); edge_label(q[il, 1], q[il, 2], e$coef[r], 0.55) }
+  }
+  for (l in 0:p) for (v in seq_len(k)) { P <- pos(v, l)
+    graphics::symbols(P[1], P[2], circles = rad, inches = FALSE, add = TRUE, bg = if (used[v, l + 1]) node_col[v] else "white", fg = if (used[v, l + 1]) "black" else "grey75")
+    graphics::text(P[1], P[2], nm[v], cex = if (l == 0) 0.7 else 0.6, col = if (used[v, l + 1]) text_col[v] else "grey65") }
+  x
 }
 
 #' Graphviz (DOT) description of the estimated structural VAR
@@ -183,7 +332,8 @@ svar_dot <- function(fit, lagged = FALSE) {
 #'
 #' The frequencies measure stability, not the probability that a link or an arrow is correct. In simulations from a fitted model the fit
 #' oriented each arrow correctly in about nine series in ten, while the bootstrap of those same series kept the arrow in only 57 to 83 per cent
-#' of the resamples: bootstrap frequencies understate the reliability of an orientation, and a frequency well below one is not by itself evidence against it.
+#' of the resamples: in that calibration bootstrap frequencies substantially understated the reliability of an orientation, and a frequency well below one
+#' is not by itself evidence against an arrow.
 #' @param fit a \code{gmsvar} object.
 #' @param X the data used for \code{fit}.
 #' @param B number of resamples.
@@ -201,8 +351,8 @@ svar_dot <- function(fit, lagged = FALSE) {
 #' @export
 gmsvar_boot <- function(fit, X, B = 200, block = 8, seed = 1, resample = c("windows", "series")) {
   resample <- match.arg(resample)
-  X <- as.matrix(X); n <- nrow(X); k <- fit$k; p <- fit$p; m <- k * (p + 1)
-  G0 <- if (resample == "windows") window_mat(scale(X, scale = FALSE), p) else NULL
+  X <- as.matrix(X); n <- nrow(X); k <- fit$k; p <- fit$p; m <- k * (p + 1); trend <- isTRUE(fit$trend)
+  G0 <- if (resample == "windows") window_mat(if (trend) detrend_cols(X) else scale(X, scale = FALSE), p) else NULL
   len <- if (resample == "windows") nrow(G0) else n
   if (block < 1 || block > len) stop(sprintf("block must be between 1 and the number of %s (%d)", if (resample == "windows") "window observations" else "observations", len))
   search <- if (identical(fit$search, "exact")) "full" else fit$search                     # "exact": name used up to 0.4.2
@@ -213,7 +363,7 @@ gmsvar_boot <- function(fit, X, B = 200, block = 8, seed = 1, resample = c("wind
   for (b in seq_len(B)) {
     st <- sample.int(len - block + 1, ceiling(len / block), replace = TRUE); idx <- unlist(lapply(st, function(s) s:(s + block - 1)))[seq_len(len)]
     if (resample == "series") {
-      fb <- gmsvar(X[idx, , drop = FALSE], p = p, cig = if (fit$cig_user) fit$cig else NULL, screen = if (fit$cig_user) "none" else fit$screen, alpha = fit$alpha, search = search, ebic_gamma = gam, restarts = rst)
+      fb <- gmsvar(X[idx, , drop = FALSE], p = p, trend = trend, cig = if (fit$cig_user) fit$cig else NULL, screen = if (fit$cig_user) "none" else fit$screen, alpha = fit$alpha, search = search, ebic_gamma = gam, restarts = rst)
       par <- fb$parents; comp <- fb$compelled
     } else {
       Gb <- G0[idx, , drop = FALSE]
@@ -239,6 +389,6 @@ print.gmsvar_boot <- function(x, digits = 2, ...) {
   cat(sprintf("Moving-block bootstrap of the graph: %d resamples of %s, blocks of %d\n", x$B, if (identical(x$resample, "series")) "the series" else "window rows", x$block))
   if (nrow(x$edges)) { cat("\nContemporaneous links of the fit (frequency of the adjacency, of the fitted arrow as a compelled arrow, and of the reversed arrow):\n")
     e <- x$edges; for (v in c("adjacency", "arrow", "reversed")) e[[v]] <- round(e[[v]], digits); print(e, row.names = FALSE) } else cat("\nThe fit has no contemporaneous links.\n")
-  cat("\nFrequencies measure stability, not the probability that a link is correct; they understate the reliability of an orientation (see ?gmsvar_boot).\n")
+  cat("\nFrequencies measure stability, not the probability that a link is correct; in finite samples they may substantially understate the reliability of an orientation (see ?gmsvar_boot).\n")
   invisible(x)
 }

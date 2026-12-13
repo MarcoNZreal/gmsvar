@@ -14,7 +14,8 @@ gmsvar(
   alpha = 0.05,
   search = "auto",
   restarts = 3,
-  ebic_gamma = 0.5
+  ebic_gamma = 0.5,
+  trend = FALSE
 )
 }
 \arguments{
@@ -26,7 +27,7 @@ gmsvar(
 
 \item{ic}{\code{"AIC"} (default), \code{"BIC"} or \code{"HQ"}. In the accompanying simulations BIC and HQ underfitted when higher-order lags were weak, which hurt the graph; AIC overfitted slightly at a small cost.}
 
-\item{cig}{optional initial CIG: a logical (or 0/1) matrix of dimension k(p+1) by k(p+1) over the window (X_t, X_{t-1}, ..., X_{t-p}),
+\item{cig}{optional initial CIG: a logical (or 0/1) matrix of dimension k(p+1) by k(p+1) over the window \eqn{(X_t, X_{t-1}, \dots, X_{t-p})},
 or k by k, in which case it constrains the contemporaneous pairs only and every lagged pair is allowed. Only pairs involving a current variable matter.
 A window CIG fixes the lag order (p = dimension / k - 1) when \code{p} is not given; with a k by k CIG the lag order is chosen by \code{ic} as usual.}
 
@@ -41,6 +42,9 @@ A window CIG fixes the lag order (p = dimension / k - 1) when \code{p} is not gi
 \item{restarts}{number of further starts of the heuristic search (0 = greedy start and local search only; not recommended in large systems, see \code{dag_heuristic}).}
 
 \item{ebic_gamma}{extended-BIC parameter: the penalty per parent is \code{log(N) + 2 * ebic_gamma * log(m - 1)}, with m the window dimension; 0 gives the BIC. The default 0.5 was about as accurate as the BIC for k <= 7 and much more accurate for k >= 20 in the accompanying simulations.}
+
+\item{trend}{logical; remove a linear time trend from each series (by least squares) before the analysis, for series that are
+stationary around a linear trend. The default removes the means only.}
 }
 \value{
 an object of class \code{gmsvar}: \code{p}, \code{order} (lag-order criteria, if used), \code{cig} (the initial graph used, or \code{NULL}),

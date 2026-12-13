@@ -2,14 +2,35 @@
 % Please edit documentation in R/svar.R
 \name{plot.gmsvar}
 \alias{plot.gmsvar}
-\title{Plot the contemporaneous DAG}
+\title{Plot the estimated structural VAR}
 \usage{
-\method{plot}{gmsvar}(x, labels = TRUE, ...)
+\method{plot}{gmsvar}(
+  x,
+  labels = !lagged,
+  lagged = FALSE,
+  node_col = "white",
+  edge_col = "black",
+  lag_col = "grey45",
+  text_col = "black",
+  ...
+)
 }
 \arguments{
 \item{x}{a \code{gmsvar} object.}
 
-\item{labels}{logical; print coefficients on the edges.}
+\item{labels}{logical; print the estimated coefficients on the edges (default \code{TRUE} for the contemporaneous plot and \code{FALSE}
+with \code{lagged = TRUE}).}
+
+\item{lagged}{logical; draw the lagged variables and links as well.}
+
+\item{node_col}{fill colour of the nodes: one colour, or one per series (unnamed in the order of the series, or named by series).}
+
+\item{edge_col}{colour of the contemporaneous edges: one colour, or one per series, in which case each edge takes the colour of the
+series it comes from.}
+
+\item{lag_col}{colour of the lagged links (\code{lagged = TRUE}): one colour, or one per series, by the series the link comes from.}
+
+\item{text_col}{colour of the node labels: one colour or one per series.}
 
 \item{...}{passed to \code{plot}.}
 }
@@ -17,12 +38,23 @@
 the \code{gmsvar} object, invisibly; called for its side effect, the plot.
 }
 \description{
-Circular layout; arrows show orientations common to the whole equivalence class, plain lines show reversible edges.
-Edge labels give the estimated coefficients.
+With \code{lagged = FALSE} (the default) the contemporaneous DAG is drawn in a circular layout. With \code{lagged = TRUE} the whole
+structural VAR is drawn: one column per time point, from \eqn{t-p} on the left to \eqn{t} on the right, one row per series, the lagged
+links as grey arrows into the current variables and the contemporaneous links in the column of \eqn{t}. In both layouts solid arrows show
+orientations common to the whole equivalence class under the time ordering and dashed lines show reversible edges; lagged variables
+without a link are drawn in grey. Edges are curved where a straight line would cross another node.
 }
 \examples{
 set.seed(1)
 X <- simulate_svar(svar_example(), 300)
 fit <- gmsvar(X, p = 2)
 plot(fit)
+plot(fit, lagged = TRUE)
+# colour by series: nodes, and arrows by the series they come from
+cols <- c(X1 = "#1b9e77", X2 = "#d95f02", X3 = "#7570b3")
+plot(fit, lagged = TRUE, node_col = grDevices::adjustcolor(cols, 0.3),
+     edge_col = cols, lag_col = cols)
+}
+\seealso{
+\code{svar_dot} for a Graphviz description of the same graph.
 }
